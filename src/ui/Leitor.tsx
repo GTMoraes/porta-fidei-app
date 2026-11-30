@@ -27,6 +27,7 @@ interface Props {
   rodape?: React.ReactNode; // barra fixa embaixo (ex.: atalhos da Missa, escolha do salmo do Invitatório)
   tipo?: 'horas' | 'texto';
   busca?: string; // abre já procurando esta palavra (vindo da busca geral)
+  ancora?: string; // abre já nesta parte (seletor CSS; ex.: o dia de hoje na Proposta por dia), uma vez só
   acoes?: { rotulo: string; onPress: () => void }[]; // menu discreto na barra (ex.: atalhos do Missal)
   iconeAcoes?: any;
   tituloAcoes?: string;
@@ -42,7 +43,7 @@ const ALTURA_RODAPE = 58;
 // no Android ele é sólido e o texto já começa abaixo
 const CABECALHO_IOS = 44;
 
-export function Leitor({ corpo, titulo, subtitulo, permitirSilencio, topo, baseUrl, alturaTopo = 64, rodape, tipo = 'texto', busca, acoes, iconeAcoes = 'ellipsis.circle', tituloAcoes, favorito, extra, aoMudarControles }: Props) {
+export function Leitor({ corpo, titulo, subtitulo, permitirSilencio, topo, baseUrl, alturaTopo = 64, rodape, tipo = 'texto', busca, ancora, acoes, iconeAcoes = 'ellipsis.circle', tituloAcoes, favorito, extra, aoMudarControles }: Props) {
   const aj = useAjustes();
   const c = usePaleta();
   const web = useRef<WebView>(null);
@@ -65,6 +66,8 @@ export function Leitor({ corpo, titulo, subtitulo, permitirSilencio, topo, baseU
   const [achados, setAchados] = useState({ total: 0, atual: 0 });
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
   const js = (codigo: string) => web.current?.injectJavaScript(`${codigo};true;`);
+  // a âncora vale na primeira carga; trocar a letra ou o tema recria a página e não deve pular de novo
+  const ancoraFeita = useRef<string | null>(null);
 
   // iPhone sem Liquid Glass: a seta de voltar ganha um círculo de vidro (solta sobre o texto, parecia um caractere)
   const nav = useNavigation();
@@ -244,6 +247,11 @@ export function Leitor({ corpo, titulo, subtitulo, permitirSilencio, topo, baseU
           onMessage={aoMensagem}
           onLoadEnd={() => {
             if (buscando && termo.trim().length >= 2) js(`window.pfBuscar(${JSON.stringify(termo)})`);
+            else if (ancora && ancoraFeita.current !== ancora) {
+              ancoraFeita.current = ancora;
+              fonteMudouEm.current = Date.now(); // o pulo rola a página: não esconde os controles
+              js(`window.pfAncora(${JSON.stringify(ancora)})`);
+            }
           }}
           style={{ backgroundColor: c.leitorFundo }}
           containerStyle={{ backgroundColor: c.leitorFundo }}

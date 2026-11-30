@@ -179,7 +179,9 @@ function DaComunidade() {
         icone="doc.richtext"
         corIcone={Marca.vinho}
         onPress={() =>
-          proposta ? router.push({ pathname: '/proposta', params: { id: proposta.id } }) : router.push(r.escolhida ? '/propostas' : '/proposta')
+          proposta
+            ? router.push({ pathname: '/proposta', params: { id: proposta.id, ...(r.escolhida ? { data: r.data } : {}) } })
+            : router.push(r.escolhida ? '/propostas' : '/proposta')
         }
       />
       <Linha

@@ -3,9 +3,10 @@
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 
-import { propostaHtml, semana } from '@/comunidade/html';
+import { diaDaSecao, propostaHtml, semana } from '@/comunidade/html';
 import { lerPrevia } from '@/comunidade/previa';
 import { useAjustes } from '@/estado/ajustes';
+import { useHoje } from '@/estado/hoje';
 import { alternarFavorito, ehFavorito, itemComunidade, registrarRecente, useSalvos } from '@/estado/favoritos';
 import { urlPdfProposta, useServidor } from '@/servidor/api';
 import { usePaleta } from '@/tema';
@@ -13,7 +14,9 @@ import { BotaoCabecalho } from '@/ui/base';
 import { Leitor } from '@/ui/Leitor';
 
 export default function TelaProposta() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  // `data`: aberta pelo Rezar noutro dia (a folhinha); sem ela, hoje
+  const { id, data } = useLocalSearchParams<{ id?: string; data?: string }>();
+  const hoje = useHoje();
   const srv = useServidor();
   const router = useRouter();
   const c = usePaleta();
@@ -23,10 +26,13 @@ export default function TelaProposta() {
   const corpo = useMemo(
     () =>
       p
-        ? propostaHtml(p, aj.pularInstrucoes)
+        ? propostaHtml(p, aj.pularInstrucoes, hoje)
         : '<p class="c" style="margin-top:24px"><span class="lacuna">Nenhuma proposta de oração publicada ainda. Puxe para atualizar a tela Hoje.</span></p>',
-    [p, aj.pularInstrucoes],
+    [p, aj.pularInstrucoes, hoje],
   );
+  // Proposta por dia (desde o Advento 2026): abre já no dia (o escolhido no Rezar ou hoje), se ele estiver nela
+  const dia = data && /^\d{4}-\d{2}-\d{2}$/.test(data) ? data : hoje;
+  const ancora = p?.secoes.some((s) => diaDaSecao(s, p) === dia) ? `#pf-dia-${dia}` : undefined;
   const anteriores = (com?.propostas ?? []).filter((x) => x.id !== p?.id);
   // favorito e recentes: a proposta publicada que está na tela (prévia e rascunho, não)
   const salvos = useSalvos();
@@ -57,6 +63,7 @@ export default function TelaProposta() {
       subtitulo={p ? `Proposta de oração${p.inicio ? ` · ${semana(p)}` : ''}${p.publicada ? '' : ' · rascunho'}` : undefined}
       extra={extra}
       aoMudarControles={setControles}
+      ancora={ancora}
       favorito={item ? { ativo: ehFavorito(salvos, item), alternar: () => alternarFavorito(item) } : undefined}
     />
   );

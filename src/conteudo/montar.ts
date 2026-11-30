@@ -344,6 +344,8 @@ table{width:100%}
 .com h2.sc{font-size:.74em;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--rb);text-align:center;margin:2em 0 .8em;font-family:-apple-system,system-ui,sans-serif}
 .com h2.sc:first-child{margin-top:.4em}
 .com .scsub{text-align:center;font-weight:700;margin:-.4em 0 .9em}
+@keyframes pfpulso{0%{background:transparent}30%{background:rgba(188,140,68,.3)}100%{background:transparent}}
+.pfdestaque{animation:pfpulso 1.8s ease-out .35s 1;border-radius:8px}
 .com .dia{text-align:center;color:var(--dt);font-weight:600;margin:0 0 1em}
 mark.pfm{background:rgba(222,190,130,.4);color:inherit;border-radius:3px;padding:0 1px}
 mark.pfa{background:#E5A33A;color:#1a1208}

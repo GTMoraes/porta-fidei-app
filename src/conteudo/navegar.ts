@@ -100,6 +100,18 @@ export const JS_NAVEGAR = String.raw`
   var agendado = false;
   window.addEventListener('scroll', function(){ if (agendado) return; agendado = true; setTimeout(function(){ agendado = false; marcarAtual(false); }, 150); }, { passive: true });
 
+  // abre já numa parte (Proposta por dia: o dia de hoje), sem animar a rolagem, e o título pisca em dourado
+  window.pfAncora = function(sel){
+    var el = document.querySelector(sel);
+    if (!el) return;
+    requestAnimationFrame(function(){
+      var y = el.getBoundingClientRect().top + window.scrollY - (window.pfTopo || 0) - 12;
+      window.scrollTo(0, Math.max(0, y));
+      el.classList.add('pfdestaque');
+      marcarAtual(true);
+    });
+  };
+
   window.pfIr = function(id){
     var el = document.querySelector('[data-pfi="' + id + '"]');
     if (!el) return;
