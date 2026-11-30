@@ -1,12 +1,13 @@
-import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
+import { useHoje } from '@/estado/hoje';
 import { ocorrencias, rotinasDaAgenda, type Ocorrencia } from '@/comunidade/rotinas';
 import { mudarAjustes, useAjustes } from '@/estado/ajustes';
 import { comissoesNaAgenda, pode, useConta } from '@/estado/conta';
-import { COR_HEX, diaLiturgico, hojeIso } from '@/liturgia/calendario';
+import { COR_HEX, diaLiturgico } from '@/liturgia/calendario';
 import { arquivado, arquivar, remover, removido, useArquivados, visivel } from '@/estado/arquivados';
 import { eventosDaAgenda, marcarVisto, useNovidadesAgenda } from '@/estado/vistos';
 import { atualizar, encerrado, useServidor, type Aviso as AvisoT, type Evento } from '@/servidor/api';
@@ -57,13 +58,21 @@ export default function Agenda() {
     }
   };
 
-  const agora = Date.now();
+  // hora e dia de agora como estado: com o React Compiler, `Date.now()` e `new Date()` no corpo ficavam guardados e a
+  // Agenda parava na hora (e no dia) em que foi desenhada. Refeitos a cada minuto, ao voltar para a tela e à meia-noite.
+  const hoje = useHoje();
+  const [agora, setAgora] = useState(() => Date.now());
+  useFocusEffect(useCallback(() => setAgora(Date.now()), []));
+  useEffect(() => {
+    const r = setInterval(() => setAgora(Date.now()), 60_000);
+    return () => clearInterval(r);
+  }, []);
+  useEffect(() => setAgora(Date.now()), [hoje]);
   const futuros = eventosDaAgenda(srv.eventos, agora)
     .sort((a, b) => a.inicio.localeCompare(b.inicio));
   // próximos 7 dias; "Ver mais…" estende para 30 e depois de 30 em 30
   const [dias, setDias] = useState(7);
-  const meiaNoite = new Date();
-  meiaNoite.setHours(0, 0, 0, 0);
+  const meiaNoite = new Date(hoje + 'T00:00:00');
   const ate = meiaNoite.getTime() + dias * 86400_000;
   const naJanela = futuros.filter((e) => new Date(e.inicio).getTime() < ate);
   const temMais = futuros.some((e) => new Date(e.inicio).getTime() >= ate);
@@ -299,7 +308,7 @@ function CartaoAviso({ a, onArquivar }: { a: AvisoT; onArquivar: () => void }) {
  *  sempre de hoje em diante. */
 function BotaoLiturgico({ onPress }: { onPress: () => void }) {
   const c = usePaleta();
-  const cor = diaLiturgico(hojeIso()).celebracao.cor;
+  const cor = diaLiturgico(useHoje()).celebracao.cor;
   return (
     <Pressable
       onPress={() => {

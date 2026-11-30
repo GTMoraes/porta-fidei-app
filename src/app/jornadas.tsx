@@ -4,8 +4,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 
+import { useHoje } from '@/estado/hoje';
 import { diaAtual, diasFeitos, periodo, temTexto, useFeitos } from '@/comunidade/jornadas';
-import { hojeIso } from '@/liturgia/calendario';
 import { useServidor, type Jornada } from '@/servidor/api';
 import { Aviso, Fundo, Linha, Secao } from '@/ui/base';
 import { dataCurta } from '@/util/datas';
@@ -18,8 +18,9 @@ export default function Jornadas() {
   const router = useRouter();
   const feitos = useFeitos();
   const { data } = useLocalSearchParams<{ data?: string }>();
-  const ehHoje = !data || data === hojeIso();
-  const hoje = ehHoje ? hojeIso() : data; // o dia de referência da lista
+  const diaDeHoje = useHoje();
+  const ehHoje = !data || data === diaDeHoje;
+  const hoje = ehHoje ? diaDeHoje : data; // o dia de referência da lista
   const todas = srv.comunidade?.jornadas ?? [];
   const agora = todas.filter((j) => diaAtual(j, hoje) != null);
   const proximas = todas

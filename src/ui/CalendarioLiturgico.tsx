@@ -7,6 +7,7 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useHoje } from '@/estado/hoje';
 import { COR_HEX, MESES, diaLiturgico, hojeIso } from '@/liturgia/calendario';
 import { Espaco, Marca, fonteTitulo, usePaleta } from '@/tema';
 import { dataCurta } from '@/util/datas';
@@ -71,7 +72,7 @@ export function MesLiturgico({
   aoTocar: (iso: string) => void;
 }) {
   const c = usePaleta();
-  const hoje = hojeIso();
+  const hoje = useHoje();
   const dias = useMemo(() => diasDoMes(ano, mes), [ano, mes]);
   const [escolhendoMes, setEscolhendoMes] = useState(false);
   const [anoGrade, setAnoGrade] = useState(ano);
@@ -247,7 +248,8 @@ export function SeletorDataLiturgica({
  */
 export function PilulaData({ data, antes, dica, onPress }: { data: string; antes?: string; dica?: string; onPress: () => void }) {
   const c = usePaleta();
-  const texto = `${antes ? `${antes} · ` : ''}${dataCurta(new Date(data + 'T12:00:00'))}${!antes && data === hojeIso() ? ' · hoje' : ''}`;
+  const hoje = useHoje();
+  const texto = `${antes ? `${antes} · ` : ''}${dataCurta(new Date(data + 'T12:00:00'))}${!antes && data === hoje ? ' · hoje' : ''}`;
   return (
     <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={texto} accessibilityHint={dica}>
       <Vidro style={{ borderRadius: 17 }} interativo>

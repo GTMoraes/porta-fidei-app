@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
+import { useHoje } from '@/estado/hoje';
 import { hojeIso } from '@/liturgia/calendario';
 import { dataParaHora } from '@/util/datas';
 
@@ -77,8 +78,9 @@ export interface DataRezar {
 export const rezarEmOutroDia = () => lerEscolha() !== null;
 
 export function useDataRezar(): DataRezar {
+  // o dia vem de useHoje: com o React Compiler, `hojeIso()` aqui ficava guardado e o Rezar parava no dia anterior
+  const hoje = useHoje();
   const e = useSyncExternalStore(assinar, lerEscolha);
-  const hoje = hojeIso();
   return { data: e ?? hoje, escolhida: !!e && e !== hoje };
 }
 

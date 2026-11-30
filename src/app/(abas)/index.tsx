@@ -4,6 +4,7 @@ import type { SFSymbol } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useHoje } from '@/estado/hoje';
 import { semana } from '@/comunidade/html';
 import { diaAtual, diasFeitos, jornadasDeHoje, periodo, useFeitos } from '@/comunidade/jornadas';
 import { dispensado, dispensar, useArquivados, visivel } from '@/estado/arquivados';
@@ -12,7 +13,7 @@ import { aplicarAtualizacao, buscarNova, useAtualizacaoPronta } from '@/estado/a
 import { existe, imagemUri, usePacote } from '@/conteudo/pacote';
 import { infoRemota, type InfoRemota } from '@/conteudo/remoto';
 import { abrirRezarHoje } from '@/estado/dataRezar';
-import { dataPorExtenso, diaLiturgico, hojeIso } from '@/liturgia/calendario';
+import { dataPorExtenso, diaLiturgico } from '@/liturgia/calendario';
 import { HORAS } from '@/liturgia/horas';
 import { santosDoDia } from '@/liturgia/martirologio';
 import { atualizar, encerrado, useServidor } from '@/servidor/api';
@@ -33,7 +34,7 @@ export default function Hoje() {
   const router = useRouter();
   const pacote = usePacote();
   const srv = useServidor();
-  const [hoje, setHoje] = useState(hojeIso());
+  const hoje = useHoje(); // muda sozinho à meia-noite e ao voltar para o app noutro dia
   // hora atual: refeita ao voltar para a tela, ao reabrir o app e a cada minuto
   // (antes ficava a da última vez que a tela foi desenhada, e sugeria Completas de manhã)
   const [agora, setAgora] = useState(() => new Date());
@@ -42,7 +43,6 @@ export default function Hoje() {
     const s = AppState.addEventListener('change', (st) => {
       if (st === 'active') {
         setAgora(new Date());
-        setHoje(hojeIso());
       }
     });
     return () => {
@@ -64,7 +64,6 @@ export default function Hoje() {
 
   useFocusEffect(
     useCallback(() => {
-      setHoje(hojeIso());
       setAgora(new Date());
     }, []),
   );

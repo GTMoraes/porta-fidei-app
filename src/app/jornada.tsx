@@ -6,6 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { useHoje } from '@/estado/hoje';
 import { oracaoHtml, textoParaHtml } from '@/comunidade/html';
 import { dataDoDia, diaAtual, diasFeitos, marcar, periodo, useFeitos } from '@/comunidade/jornadas';
 import { montarArquivo } from '@/conteudo/montar';
@@ -13,7 +14,6 @@ import { useAjustes } from '@/estado/ajustes';
 import { alternarFavorito, ehFavorito, itemComunidade, registrarRecente, useSalvos } from '@/estado/favoritos';
 import { escolherLembrete, ligado, modoDe } from '@/estado/lembretes';
 import { usePacote } from '@/conteudo/pacote';
-import { hojeIso } from '@/liturgia/calendario';
 import { useServidor } from '@/servidor/api';
 import { usePaleta } from '@/tema';
 import { Icone, toque, Vidro } from '@/ui/base';
@@ -27,7 +27,7 @@ export default function TelaJornada() {
   const srv = useServidor();
   const c = usePaleta();
   usePacote();
-  const hoje = hojeIso();
+  const hoje = useHoje();
   const ref = data && /^\d{4}-\d{2}-\d{2}$/.test(data) ? data : hoje; // o dia de referência (hoje, ou o escolhido no Rezar)
   const j = srv.comunidade?.jornadas.find((x) => x.id === id || x.slug === id);
   const p = j ? periodo(j, ref) : null;

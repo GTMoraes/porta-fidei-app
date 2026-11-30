@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -35,10 +35,6 @@ export default function Orar() {
     if (pedido.data && /^\d{4}-\d{2}-\d{2}$/.test(pedido.data)) mudarDataRezar(pedido.data);
   }, [pedido.data, pedido.t]);
 
-  // o dia muda sozinho (app aberto de novo noutro dia, meia-noite): redesenha ao voltar para a tela ou para o app
-  const [, redesenhar] = useState(0);
-  useFocusEffect(useCallback(() => redesenhar((n) => n + 1), []));
-
   // de volta ao Rezar com outro dia escolhido: um pulso dourado em volta da folhinha, um instante depois de a tela
   // aparecer, lembra que não é hoje. Lê a data na hora do pulso (o pedido de um link pode chegar logo depois do foco).
   // Aberto num dia de propósito (dia do calendário litúrgico, card do dia da Hoje): sobe para o topo e pulsa sempre,
@@ -64,10 +60,6 @@ export default function Orar() {
     }, []),
   );
   const estiloPulso = useAnimatedStyle(() => ({ opacity: pulso.value, transform: [{ scale: 1 + 0.08 * pulso.value }] }));
-  useEffect(() => {
-    const s = AppState.addEventListener('change', (st) => st === 'active' && redesenhar((n) => n + 1));
-    return () => s.remove();
-  }, []);
 
   const d = new Date(r.data + 'T12:00:00');
   const folhinha = (

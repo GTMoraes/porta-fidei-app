@@ -4,12 +4,12 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
 
+import { useHoje } from '@/estado/hoje';
 import { recarregarAdmin, useAdminComunidade } from '@/comunidade/admin';
 import { semana } from '@/comunidade/html';
 import { periodo } from '@/comunidade/jornadas';
 import { escolherPdf } from '@/comunidade/pdf';
 import { definirPrevia } from '@/comunidade/previa';
-import { hojeIso } from '@/liturgia/calendario';
 import { enviarPropostaPdf } from '@/servidor/api';
 import { Espaco } from '@/tema';
 import { Aviso, Fundo, Linha, Secao } from '@/ui/base';
@@ -21,7 +21,7 @@ export default function AdminOracao() {
   const router = useRouter();
   const { dados, erro } = useAdminComunidade();
   const [enviando, setEnviando] = useState(false);
-  const hoje = hojeIso();
+  const hoje = useHoje();
 
   useFocusEffect(
     useCallback(() => {

@@ -8,9 +8,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
+import { useHoje } from '@/estado/hoje';
 import { montarArquivo } from '@/conteudo/montar';
 import { existe } from '@/conteudo/pacote';
-import { diaLiturgico, hojeIso, somaDias } from '@/liturgia/calendario';
+import { diaLiturgico, somaDias } from '@/liturgia/calendario';
 import { DIAS_ADIANTE, faltando, guardarDiaCNBB, jsBaixar, lerDiaCNBB, limparAntigos, URL_CNBB, type DiaCNBB } from '@/liturgia/cnbb';
 import { missalDoDia } from '@/liturgia/missal';
 import { BotaoCabecalho, toque } from '@/ui/base';
@@ -28,7 +29,7 @@ export default function LiturgiaDiaria() {
   const p = useLocalSearchParams<{ data?: string }>();
   const nav = useNavigation();
   const router = useRouter();
-  const hoje = hojeIso();
+  const hoje = useHoje();
   const [data, setData] = useState(p.data || hoje);
   const [escolhendoDia, setEscolhendoDia] = useState(false); // calendário aberto (tocar na data)
   const dia = useMemo(() => diaLiturgico(data), [data]);
