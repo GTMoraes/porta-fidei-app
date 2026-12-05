@@ -183,6 +183,10 @@ export function Leitor({ corpo, titulo, subtitulo, permitirSilencio, topo, baseU
         router.push({ pathname: '/martirologio', params: { data: m.href.replace('pf://martirologio/', '') } });
       } else if (m.href.startsWith('pf://abrir/')) {
         router.push({ pathname: '/texto', params: { arquivo: m.href.replace('pf://abrir/', ''), titulo: m.titulo ?? '' } });
+      } else if (m.href.startsWith('pf://biblia/')) {
+        // referência bíblica sublinhada no texto: o card da passagem (app/passagem.tsx)
+        toque();
+        router.push({ pathname: '/passagem', params: { ref: m.href.replace('pf://biblia/', ''), titulo: m.titulo ?? '' } });
       }
     } else if (m.tipo === 'tocou') {
       // dedo na tela durante a rolagem automática: mostra os controles por 5 s
