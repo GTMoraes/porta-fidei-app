@@ -1,6 +1,7 @@
 // Junta as partes de uma Hora num único HTML e gera a página do leitor (com o visual do app).
 
 import type { Ajustes } from '@/estado/ajustes';
+import { ligarReferencias } from '@/biblia/referencias';
 import { ligarIglh } from '@/conteudo/iglh';
 import { cssRosario, JS_ROSARIO } from '@/conteudo/terco';
 import { JS_NAVEGAR } from '@/conteudo/navegar';
@@ -318,6 +319,8 @@ sup sup{font-size:1em;vertical-align:0}
 .cruz{color:var(--rb);margin-right:6px}
 a{color:inherit;text-decoration:none}
 a u,u{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
+/* referência bíblica: o toque abre a passagem (app/passagem.tsx) */
+.pf-ref{text-decoration:underline dotted;text-decoration-color:var(--rb);text-decoration-thickness:1.5px;text-underline-offset:3px;cursor:pointer}
 .lacuna{display:inline-block;color:var(--fr);font-style:italic;font-size:.85em;border:1px dashed var(--fr);border-radius:10px;padding:2px 8px;margin:2px 0}
 .resp{color:var(--tx);opacity:.85}
 .emenda{height:0}
@@ -358,7 +361,7 @@ mark.pfa{background:#E5A33A;color:#1a1208}
 sup.pf-nota{color:var(--dt);font-weight:700;padding:0 .15em;cursor:pointer}
 .pf-alvo{background:rgba(222,190,130,.4);border-radius:3px}
 ${rosario ? cssRosario(cor) : ''}
-</style></head><body>${cab}${corpo}
+</style></head><body>${cab}${ligarReferencias(corpo)}
 <script>
 (function(){
   var vel=0, raf=null, ultimo=0;

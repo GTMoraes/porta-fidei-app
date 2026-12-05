@@ -158,6 +158,10 @@ export default function Raiz() {
           name="ajuste-instrucoes"
           options={{ headerShown: false, presentation: 'formSheet', sheetAllowedDetents: [0.42], sheetGrabberVisible: true, sheetCornerRadius: 30, contentStyle: { backgroundColor: 'transparent' } }}
         />
+        <Stack.Screen
+          name="passagem"
+          options={{ headerShown: false, presentation: 'formSheet', sheetAllowedDetents: [0.6, 1.0], sheetGrabberVisible: true, sheetCornerRadius: 30, contentStyle: { backgroundColor: 'transparent' } }}
+        />
         <Stack.Screen name="aviso" options={{ title: '' }} />
         <Stack.Screen name="sobre" options={{ title: 'Sobre o app' }} />
         <Stack.Screen name="buscar" options={{ title: 'Buscar' }} />
