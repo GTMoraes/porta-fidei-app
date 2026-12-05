@@ -29,6 +29,10 @@ import { CartaoDoDia } from '@/ui/CartaoDoDia';
 import { useSubirAoTopo } from '@/ui/subirAoTopo';
 import { useFolgaAbas } from '@/ui/AbasAndroid';
 
+// Tamanho do cabeçalho da Hoje (logo e círculo da conta), em relação à logo de 224 x 64 pt.
+// Versão extra (05/12): 75% (a 1ª tentativa, 50%, ficou pequena demais para o seminarista), para comparar com a geral (100%).
+const ESCALA_CABECALHO = 0.75;
+
 export default function Hoje() {
   const folga = useFolgaAbas();
   const lista = useSubirAoTopo();
@@ -37,19 +41,26 @@ export default function Hoje() {
   const pacote = usePacote();
   const srv = useServidor();
   const conta = useConta();
-  // círculo da conta no alto: da altura da logo (64), menor só em tela estreita, para não encostar nela
+  // círculo da conta no alto: da altura da logo, menor só em tela estreita, para não encostar nela
   const { width: largura } = useWindowDimensions();
-  const circulo = Math.max(36, Math.min(64, largura - 2 * Espaco.xl - 224 - 12));
-  // o convite (sem conta) cabe numa linha no vão acima do "PORTA FIDEI": em tela estreita, letra menor e frase curta
-  const vao = largura - 2 * Espaco.xl - 70 - circulo - 10;
-  // (larguras medidas: a frase inteira tem 211 pt em letra 13 e 194 em 12; a curta, 181 em 13 e 160 em 11,5; folga
-  // de uns 6% para a fonte do Android, mais larga)
+  const logoL = Math.round(224 * ESCALA_CABECALHO);
+  const logoA = Math.round(64 * ESCALA_CABECALHO);
+  const circulo = Math.max(28, Math.min(logoA, largura - 2 * Espaco.xl - logoL - 12));
+  // o convite (sem conta), numa linha: com a logo grande, no vão acima do "PORTA FIDEI" (a 70 pt da esquerda da logo,
+  // até 28 pt de altura); com a logo menor, esse vão fica baixo demais e ele vai para o lado, entre a logo e o círculo.
+  // Em tela estreita, letra menor e frase curta.
+  const conviteAcima = 28 * ESCALA_CABECALHO >= 17;
+  const vao = conviteAcima ? largura - 2 * Espaco.xl - 70 * ESCALA_CABECALHO - circulo - 10 : largura - 2 * Espaco.xl - logoL - 16 - circulo - 10;
+  // (larguras medidas: a frase inteira tem 211 pt em letra 13 e 194 em 12; a curta, 181 em 13 e 160 em 11,5; "Crie
+  // sua conta →", 104 em 12,5; folga de uns 6% para a fonte do Android, mais larga)
   const convite =
     vao >= 225
       ? { texto: 'Toque aqui para criar sua conta →', letra: 13 }
       : vao >= 206
         ? { texto: 'Toque aqui para criar sua conta →', letra: 12 }
-        : { texto: 'Toque para criar sua conta →', letra: vao >= 192 ? 13 : 11.5 };
+        : vao >= 168
+          ? { texto: 'Toque para criar sua conta →', letra: vao >= 192 ? 13 : 11.5 }
+          : { texto: 'Crie sua conta →', letra: 12.5 };
   const hoje = useHoje(); // muda sozinho à meia-noite e ao voltar para o app noutro dia
   // hora atual: refeita ao voltar para a tela, ao reabrir o app e a cada minuto
   // (antes ficava a da última vez que a tela foi desenhada, e sugeria Completas de manhã)
@@ -149,7 +160,7 @@ export default function Hoje() {
           <View style={{ flex: 1 }} accessible accessibilityRole="header" accessibilityLabel="Comunidade Católica Porta Fidei">
             <Image
               source={c.escuro ? require('@/comunidade/logo-horizontal-branco.png') : require('@/comunidade/logo-horizontal.png')}
-              style={{ width: 224, height: 64 }}
+              style={{ width: logoL, height: logoA }}
               contentFit="contain"
               contentPosition="left"
             />
@@ -178,8 +189,8 @@ export default function Hoje() {
               accessible={false}
               style={({ pressed }) => ({
                 position: 'absolute',
-                top: Espaco.xl + 6,
-                left: Espaco.xl + 70,
+                top: conviteAcima ? Espaco.xl + 6 * ESCALA_CABECALHO : Espaco.xl + (Math.max(logoA, circulo) - 17) / 2,
+                left: Espaco.xl + (conviteAcima ? 70 * ESCALA_CABECALHO : logoL + 16),
                 right: Espaco.xl + circulo + 10,
                 alignItems: 'flex-end',
                 opacity: pressed ? 0.55 : 1,
