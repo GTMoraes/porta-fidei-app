@@ -30,8 +30,8 @@ import { useSubirAoTopo } from '@/ui/subirAoTopo';
 import { useFolgaAbas } from '@/ui/AbasAndroid';
 
 // Tamanho do cabeçalho da Hoje (logo e círculo da conta), em relação à logo de 224 x 64 pt.
-// Versão extra (05/12): 50%, sugestão do seminarista, para comparar com a geral (100%).
-const ESCALA_CABECALHO = 0.5;
+// Versão extra (05/12): 75% (a 1ª tentativa, 50%, ficou pequena demais para o seminarista), para comparar com a geral (100%).
+const ESCALA_CABECALHO = 0.75;
 
 export default function Hoje() {
   const folga = useFolgaAbas();
