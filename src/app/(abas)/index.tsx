@@ -11,6 +11,7 @@ import { dispensado, dispensar, useArquivados, visivel } from '@/estado/arquivad
 import { instalarApk, useApkNovo } from '@/estado/apkNovo';
 import { aplicarAtualizacao, buscarNova, useAtualizacaoPronta } from '@/estado/atualizacaoApp';
 import { baixarAgora, conferirConteudo, useConteudoAutomatico } from '@/conteudo/automatico';
+import { useConta } from '@/estado/conta';
 import { existe, imagemUri, usePacote } from '@/conteudo/pacote';
 import { abrirRezarHoje } from '@/estado/dataRezar';
 import { dataPorExtenso, diaLiturgico } from '@/liturgia/calendario';
@@ -18,6 +19,7 @@ import { HORAS } from '@/liturgia/horas';
 import { santosDoDia } from '@/liturgia/martirologio';
 import { atualizar, encerrado, useServidor } from '@/servidor/api';
 import { Espaco, Marca, fonteTitulo, usePaleta } from '@/tema';
+import { Avatar } from '@/ui/Avatar';
 import { Aviso, Fundo, Icone, IconeQuadrado, Linha, Secao, toque, Vidro } from '@/ui/base';
 import { DeslizarParaArquivar } from '@/ui/Deslizar';
 import { dataParaHora, horaSugerida } from '@/util/datas';
@@ -34,6 +36,7 @@ export default function Hoje() {
   const router = useRouter();
   const pacote = usePacote();
   const srv = useServidor();
+  const conta = useConta();
   const hoje = useHoje(); // muda sozinho à meia-noite e ao voltar para o app noutro dia
   // hora atual: refeita ao voltar para a tela, ao reabrir o app e a cada minuto
   // (antes ficava a da última vez que a tela foi desenhada, e sugeria Completas de manhã)
@@ -125,14 +128,50 @@ export default function Hoje() {
         scrollToOverflowEnabled
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={puxando} onRefresh={puxar} tintColor={c.destaque} colors={[c.destaque]} />}>
-        {/* Cabeçalho: a logo oficial completa (brasão e nome), colorida ou branca no tema escuro */}
-        <View style={{ paddingHorizontal: Espaco.xl, paddingTop: Espaco.xl }} accessible accessibilityRole="header" accessibilityLabel="Comunidade Católica Porta Fidei">
-          <Image
-            source={c.escuro ? require('@/comunidade/logo-horizontal-branco.png') : require('@/comunidade/logo-horizontal.png')}
-            style={{ width: 224, height: 64 }}
-            contentFit="contain"
-            contentPosition="left"
-          />
+        {/* Cabeçalho: a logo oficial completa (brasão e nome), colorida ou branca no tema escuro. No canto direito, o
+            círculo da conta: a foto (ou a inicial) abre a tela Você; sem conta, o ícone de pessoa e, numa linha só,
+            acima do "PORTA FIDEI" (a logo tem um vão acima do nome, à direita do brasão), o convite para criar a conta. */}
+        <View style={{ paddingHorizontal: Espaco.xl, paddingTop: Espaco.xl }}>
+          <View accessible accessibilityRole="header" accessibilityLabel="Comunidade Católica Porta Fidei">
+            <Image
+              source={c.escuro ? require('@/comunidade/logo-horizontal-branco.png') : require('@/comunidade/logo-horizontal.png')}
+              style={{ width: 224, height: 64 }}
+              contentFit="contain"
+              contentPosition="left"
+            />
+          </View>
+          <Pressable
+            onPress={() => {
+              toque();
+              router.push(conta ? '/voce' : '/entrar');
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={conta ? `Você: ${conta.nome}` : 'Entrar ou criar conta'}
+            // a 70 pt da esquerda da logo começa o "PORTA FIDEI": daí para a direita, até 28 pt de altura, é vão
+            style={({ pressed }) => ({
+              position: 'absolute',
+              top: Espaco.xl - 3,
+              right: Espaco.xl,
+              left: conta ? undefined : Espaco.xl + 70,
+              height: 34,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: 8,
+              opacity: pressed ? 0.55 : 1,
+            })}>
+            {conta ? (
+              <Avatar foto={conta.foto} nome={conta.nome} tamanho={34} />
+            ) : (
+              <>
+                <Text style={{ flexShrink: 1, color: c.textoFraco, fontSize: 13, lineHeight: 17 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  Toque aqui para criar sua conta →
+                </Text>
+                <Icone nome="person.crop.circle" cor={c.textoFraco} tamanho={34} />
+              </>
+            )}
+          </Pressable>
         </View>
         <Text style={{ color: c.textoSuave, paddingHorizontal: Espaco.xl, marginTop: Espaco.l, marginBottom: Espaco.s, fontSize: 15 }}>
           {dataPorExtenso(hoje)}

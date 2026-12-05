@@ -11,6 +11,7 @@ import { carregarPacote } from '@/conteudo/pacote';
 import { carregarChaveConteudo } from '@/conteudo/remoto';
 import { carregarAjustes, useAjustes } from '@/estado/ajustes';
 import { aplicarNaPrimeiraAbertura, buscarNova } from '@/estado/atualizacaoApp';
+import { carregarDistribuicao } from '@/estado/distribuicao';
 import { registrarTarefaPush } from '@/estado/segundoPlano';
 import { FolhaOpcoes } from '@/ui/Opcoes';
 import { PilulaAtualizado } from '@/ui/PilulaAtualizado';
@@ -45,7 +46,7 @@ export default function Raiz() {
       registrarTarefaPush();
       ligarConteudoAutomatico(); // textos litúrgicos: baixa sozinho se faltar e atualiza sozinho
     };
-    Promise.allSettled([carregarAjustes(), carregarPacote(), carregarCache(), carregarToken(), carregarChaveConteudo()])
+    Promise.allSettled([carregarAjustes(), carregarPacote(), carregarCache(), carregarToken(), carregarChaveConteudo(), carregarDistribuicao()])
       // app recém-instalado com o código da build: se houver versão nova pelo ar, reinicia nela ainda na abertura
       .then(() => aplicarNaPrimeiraAbertura().catch(() => false))
       .then((reiniciando) => {
@@ -169,6 +170,7 @@ export default function Raiz() {
         <Stack.Screen name="criar-conta" options={{ title: 'Criar conta', presentation: 'modal' }} />
         <Stack.Screen name="nova-senha" options={{ title: '', presentation: 'modal' }} />
         <Stack.Screen name="conta" options={{ title: 'Sua conta' }} />
+        <Stack.Screen name="voce" options={{ title: 'Você' }} />
         <Stack.Screen name="pessoas" options={{ title: 'Pessoas' }} />
         <Stack.Screen name="pessoa" options={{ title: '' }} />
         <Stack.Screen name="comissoes" options={{ title: 'Comissões' }} />

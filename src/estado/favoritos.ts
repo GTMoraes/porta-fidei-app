@@ -1,5 +1,5 @@
-// Favoritos (estrela no texto) e abertos recentemente, só neste aparelho. Os favoritos ficam no Rezar; os
-// recentes, na tela de busca. Além dos textos do pacote, guardam as orações, propostas e jornadas da
+// Favoritos (estrela no texto) e abertos recentemente, só neste aparelho. Os favoritos ficam no Rezar e na tela
+// Você; os recentes, na tela de busca (os 8 primeiros) e na Você (todos). Além dos textos do pacote, guardam as orações, propostas e jornadas da
 // Comunidade (arquivo "@oracao:<id>", "@proposta:<id>", "@jornada:<id>"), que abrem pelas telas delas.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -15,7 +15,7 @@ export interface ItemSalvo {
 type Estado = { favoritos: ItemSalvo[]; recentes: ItemSalvo[] };
 
 const CHAVE = 'pf.favoritos.v1';
-const MAX_RECENTES = 6;
+const MAX_RECENTES = 15;
 let estado: Estado = { favoritos: [], recentes: [] };
 let iniciado = false;
 const ouvintes = new Set<() => void>();

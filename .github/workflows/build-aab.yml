@@ -1,0 +1,187 @@
+name: Play Store (Porta Fidei)
+
+# Versão do Android para a Play Store (teste fechado): o mesmo app do APK, com três diferenças
+# (scripts/preparar-play.mjs):
+#   - formato AAB (o que a Play aceita), para as arquiteturas arm64-v8a e armeabi-v7a;
+#   - sem a permissão de instalar apps (REQUEST_INSTALL_PACKAGES, que a Play recusa) nem a do ID de publicidade;
+#   - extra.distribuicao = "play": o app não mostra o card "Atualize o app" do APK (src/estado/distribuicao.ts).
+# Assinada com a MESMA chave do APK (decisão de 05/12/2026: essa chave vai ao Google pelo PEPK).
+# versionCode = 1000 + número da execução: sempre acima dos APKs (100 + execução), para quem tem o APK poder
+# passar para a versão da Play sem desinstalar.
+#
+# O AAB leva a chave do conteúdo, então não vai aberto para os Artifacts (repositório público): sai num .7z
+# cifrado com a senha da chave de assinatura (ANDROID_KEYSTORE_SENHA). Abrir com o 7-Zip.
+# Por enquanto só pelo botão "Run workflow": o primeiro envio à Play é à mão. Depois, o envio pode ser automático.
+#
+# Secrets: os do build-apk.yml (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_SENHA, GOOGLE_MAPS_ANDROID_KEY,
+# PF_CHAVE_CONTEUDO, GOOGLE_SERVICES_JSON_B64). O OTA_CHAVE não é usado aqui.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    # a primeira build compila tudo do zero (C++ e Kotlin de cada biblioteca); com o cache, as próximas são bem mais rápidas
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir os secrets
+        env:
+          A: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          B: ${{ secrets.ANDROID_KEYSTORE_SENHA }}
+          C: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
+          E: ${{ secrets.PF_CHAVE_CONTEUDO }}
+          F: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          falta=""
+          [ -z "$A" ] && falta="$falta ANDROID_KEYSTORE_B64"
+          [ -z "$B" ] && falta="$falta ANDROID_KEYSTORE_SENHA"
+          [ -z "$C" ] && falta="$falta GOOGLE_MAPS_ANDROID_KEY"
+          [ -z "$F" ] && falta="$falta GOOGLE_SERVICES_JSON_B64"
+          if [ -n "$falta" ]; then echo "::error::Faltam os secrets:$falta"; exit 1; fi
+          [ -z "$E" ] && echo "::warning::Sem o Secret PF_CHAVE_CONTEUDO: o app não vai conseguir baixar o conteúdo do CDN."
+          echo "Secrets presentes."
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # o cache é salvo no fim mesmo se a build falhar ou estourar o tempo (a próxima continua de onde parou)
+      - name: Restaurar o cache do Gradle
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
+          restore-keys: |
+            gradle-${{ hashFiles('package-lock.json') }}-
+            gradle-
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Conferir o código (TypeScript)
+        run: npx tsc --noEmit
+
+      - name: Número da versão, chave do conteúdo e do mapa
+        env:
+          PF_CHAVE: ${{ secrets.PF_CHAVE_CONTEUDO }}
+          MAPA: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
+        run: |
+          N=$(( 1000 + ${{ github.run_number }} ))
+          node scripts/preparar-play.mjs $N
+          echo "BUILD_N=$N" >> $GITHUB_ENV
+          echo "VERSAO=$(node -p "require('./app.json').expo.version")" >> $GITHUB_ENV
+
+      - name: Firebase (google-services.json)
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          echo "$GS" | base64 --decode > google-services.json
+          node -e "const j=JSON.parse(require('fs').readFileSync('google-services.json','utf8'));const ok=j.client.some(c=>c.client_info.android_client_info.package_name==='br.com.portafidei.app');if(!ok){console.error('::error::google-services.json não é do app br.com.portafidei.app');process.exit(1)}console.log('Firebase:',j.project_info.project_id)"
+
+      - name: Gerar o projeto Android (Expo prebuild)
+        run: |
+          npx expo prebuild --platform android --clean --no-install
+          node scripts/assinar-android.mjs android/app/build.gradle
+          # memória: com os 2 GB padrão do Expo o Gradle passa o tempo todo limpando memória (a máquina tem 16 GB)
+          sed -i '/^org.gradle.jvmargs=/d' android/gradle.properties
+          # (o arquivo do Expo não termina com quebra de linha: a primeira linha em branco evita grudar na última)
+          {
+            echo ''
+            echo 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+            echo 'kotlin.daemon.jvmargs=-Xmx3g'
+            echo 'org.gradle.caching=true'
+            echo 'org.gradle.workers.max=4'
+          } >> android/gradle.properties
+          # sem a "lint vital" em nenhum módulo: na 1ª build ela estourou a memória e travou o Gradle até o tempo acabar
+          printf '\nsubprojects {\n    tasks.configureEach { t -> if (t.name.startsWith("lintVital")) t.enabled = false }\n}\n' >> android/build.gradle
+          echo "== memória do Gradle"; grep -E '^(org.gradle.jvmargs|kotlin.daemon.jvmargs)=' android/gradle.properties
+          grep -q '^org.gradle.jvmargs=-Xmx6g' android/gradle.properties || { echo "::error::A memória do Gradle não ficou configurada"; exit 1; }
+
+      - name: Compilar o AAB assinado
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          PF_KEYSTORE_SENHA: ${{ secrets.ANDROID_KEYSTORE_SENHA }}
+        run: |
+          set -o pipefail
+          export PF_KEYSTORE="$RUNNER_TEMP/porta-fidei.p12"
+          echo "$KS_B64" | base64 --decode > "$PF_KEYSTORE"
+          cd android
+          ./gradlew app:bundleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a --no-daemon --stacktrace --console=plain 2>&1 \
+            | while IFS= read -r l; do printf '%s %s\n' "$(date +%H:%M:%S)" "$l"; done | tee ../gradle.log \
+            | grep -E "> Task :[^ ]+:(compile|build|configureCMake|bundle|package|lintVital)|BUILD (SUCCESSFUL|FAILED)|error:| e: " || true
+          grep -q "BUILD SUCCESSFUL" ../gradle.log
+
+      - name: Conferir a assinatura e as permissões
+        run: |
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          ls -la "$AAB"
+          keytool -printcert -jarfile "$AAB" | tee assinatura.txt
+          grep -q "Porta Fidei" assinatura.txt || { echo "::error::O AAB não saiu assinado com a chave da Comunidade"; exit 1; }
+          MAN=$(find android/app/build/intermediates -path '*release*' -name AndroidManifest.xml | grep -i merged | head -1)
+          echo "Manifesto final: $MAN"
+          [ -n "$MAN" ] || { echo "::error::Não achei o manifesto final para conferir as permissões"; exit 1; }
+          if grep -q 'REQUEST_INSTALL_PACKAGES' "$MAN"; then echo "::error::A permissão de instalar apps ficou no AAB (a Play recusa)"; exit 1; fi
+          if grep -q 'permission.AD_ID' "$MAN"; then echo "::error::A permissão do ID de publicidade ficou no AAB"; exit 1; fi
+          grep -o 'android:versionCode="[0-9]*"' "$MAN" | head -1
+          echo "AAB=$AAB" >> $GITHUB_ENV
+
+      - name: Cifrar o AAB (a chave do conteúdo vai dentro dele)
+        env:
+          SENHA: ${{ secrets.ANDROID_KEYSTORE_SENHA }}
+        run: |
+          command -v 7z >/dev/null || sudo apt-get install -y p7zip-full
+          cp "$AAB" "porta-fidei-play-$BUILD_N.aab"
+          7z a -t7z -mhe=on -p"$SENHA" "porta-fidei-play-$BUILD_N.7z" "porta-fidei-play-$BUILD_N.aab" >/dev/null
+          rm -f "porta-fidei-play-$BUILD_N.aab"
+          ls -la "porta-fidei-play-$BUILD_N.7z"
+          echo "### AAB da Play: versionCode $BUILD_N" >> $GITHUB_STEP_SUMMARY
+          echo "Baixe o artefato porta-fidei-play-$BUILD_N, abra o .7z com o 7-Zip (senha: a da chave de assinatura) e envie o .aab no Play Console." >> $GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: porta-fidei-play-${{ env.BUILD_N }}
+          path: porta-fidei-play-${{ env.BUILD_N }}.7z
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Resumo dos erros (se falhar)
+        if: failure() || cancelled()
+        run: |
+          grep -n -E "error:|e: |FAILURE|What went wrong" -A4 gradle.log 2>/dev/null | head -80 || true
+
+      - name: Salvar o cache do Gradle
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
+
+      - name: Limpar chaves
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/*.p12 google-services.json || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-play
+          path: gradle.log
+          if-no-files-found: ignore

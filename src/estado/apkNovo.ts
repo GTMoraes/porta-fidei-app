@@ -15,6 +15,7 @@ import * as Updates from 'expo-updates';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 
+import { daPlay } from '@/estado/distribuicao';
 import { infoApk, type InfoApk } from '@/servidor/api';
 
 type Lancador = { startActivity(acao: string, params: Record<string, unknown>): Promise<unknown> };
@@ -32,7 +33,8 @@ const meuRuntime = () => Number(Updates.runtimeVersion ?? 0);
 let ultimaBusca = 0;
 /** Consulta o servidor (no máximo a cada 30 min) */
 export async function buscarApk(forcar = false) {
-  if (Platform.OS !== 'android' || !Updates.isEnabled) return;
+  // na versão da Play Store, quem atualiza o app é a própria Play (estado/distribuicao.ts)
+  if (Platform.OS !== 'android' || !Updates.isEnabled || daPlay()) return;
   if (!forcar && Date.now() - ultimaBusca < 30 * 60_000) return;
   ultimaBusca = Date.now();
   try {
