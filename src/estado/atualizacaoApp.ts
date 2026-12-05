@@ -40,7 +40,7 @@ export function useAtualizacaoPronta(): boolean {
 }
 
 /** Tela do reinício: a cor da tela de abertura (clara ou escura) com o indicador dourado, em vez do branco padrão */
-const telaDeRecarga = () => ({
+export const telaDeRecarga = () => ({
   reloadScreenOptions: {
     backgroundColor: Appearance.getColorScheme() === 'dark' ? '#0C1124' : '#F7F2E8',
     spinner: { enabled: true, color: '#BC8C44', size: 'medium' as const },

@@ -163,7 +163,7 @@ export interface ComissaoPublica {
 
 // ---------------- contas (0.7.0)
 /** O que um administrador dá a uma pessoa (o administrador pode tudo). Ver `estado/conta.ts`. */
-export type Capacidade = 'agenda' | 'avisos' | 'oracao' | 'biblioteca';
+export type Capacidade = 'agenda' | 'avisos' | 'oracao' | 'biblioteca' | 'testador';
 export interface ComissaoDaConta {
   id: string;
   nome: string;

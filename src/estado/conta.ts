@@ -19,6 +19,7 @@ export const CAPACIDADES: InfoCapacidade[] = [
   { id: 'avisos', titulo: 'Avisos e notificações', sub: 'Avisos e o "notificar todos"', ativa: true },
   { id: 'oracao', titulo: 'Oração da Comunidade', sub: 'Proposta da semana, jornadas e orações', ativa: true },
   { id: 'biblioteca', titulo: 'Bibliotecário', sub: 'Vale quando a biblioteca existir no app', ativa: false },
+  { id: 'testador', titulo: 'Testador de versões', sub: 'Vê o balão que troca entre a versão geral e a extra do app', ativa: false },
 ];
 
 export const useConta = (): Conta | null => useServidor().conta ?? null;

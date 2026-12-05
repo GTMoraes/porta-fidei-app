@@ -11,8 +11,11 @@ import { carregarPacote } from '@/conteudo/pacote';
 import { carregarChaveConteudo } from '@/conteudo/remoto';
 import { carregarAjustes, useAjustes } from '@/estado/ajustes';
 import { aplicarNaPrimeiraAbertura, buscarNova } from '@/estado/atualizacaoApp';
+import { canalRodando, trocarCanal } from '@/estado/canal';
+import { pode, useConta } from '@/estado/conta';
 import { carregarDistribuicao } from '@/estado/distribuicao';
 import { registrarTarefaPush } from '@/estado/segundoPlano';
+import { BalaoTestes } from '@/ui/BalaoTestes';
 import { FolhaOpcoes } from '@/ui/Opcoes';
 import { PilulaAtualizado } from '@/ui/PilulaAtualizado';
 import { reagendarLembretes } from '@/estado/lembretes';
@@ -28,6 +31,12 @@ export default function Raiz() {
   const [pronto, setPronto] = useState(false);
   const c = usePaleta();
   const temaApp = useAjustes().tema;
+  // testador de versões (e o administrador): o balão da versão extra (ui/BalaoTestes.tsx)
+  const testador = pode(useConta(), 'testador');
+  useEffect(() => {
+    // quem deixou de ser testador (ou saiu da conta) e ficou na versão extra volta sozinho para a geral
+    if (pronto && !testador && canalRodando() === 'extra') trocarCanal('geral');
+  }, [pronto, testador]);
 
   // iPhone: o tema escolhido no app vale também para o sistema (barra de status, alertas, teclado). Antes do iOS 26,
   // sem isso, no tema Escuro com o iPhone no modo claro, a hora e a bateria ficavam pretas (o iOS 26 ajusta sozinho).
@@ -181,6 +190,7 @@ export default function Raiz() {
         <Stack.Screen name="editar-excecao" options={{ title: '', presentation: 'modal' }} />
       </Stack>
       <PilulaAtualizado />
+      {testador ? <BalaoTestes /> : null}
       <FolhaOpcoes />
     </ThemeProvider>
     </GestureHandlerRootView>

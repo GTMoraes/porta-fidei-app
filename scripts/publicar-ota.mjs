@@ -1,7 +1,9 @@
 // Publica no servidor da Comunidade a atualização pelo ar gerada por
 // `npx expo export --platform ios --platform android` (o servidor publica uma para cada plataforma).
 // Uso (no GitHub Actions): node scripts/publicar-ota.mjs dist
-// Variáveis: OTA_CHAVE (Secret do GitHub, igual à do .env do servidor), OTA_URL (opcional).
+// Variáveis: OTA_CHAVE (Secret do GitHub, igual à do .env do servidor), OTA_URL (opcional),
+// OTA_CANAL ("geral", o padrão, ou "extra": a versão que só os testadores de versões recebem; ota.yml põe "extra"
+// quando o push é no ramo extra).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,6 +11,8 @@ import path from 'node:path';
 const pasta = process.argv[2] || 'dist';
 const base = (process.env.OTA_URL || 'https://portafidei.com.br/app').replace(/\/$/, '');
 const chave = process.env.OTA_CHAVE || '';
+const canal = process.env.OTA_CANAL === 'extra' ? 'extra' : 'geral';
+console.log(`Canal: ${canal}`);
 if (!chave) {
   console.error('::error::Falta o Secret OTA_CHAVE');
   process.exit(1);
@@ -56,7 +60,7 @@ for (const p of plataformas) {
   const r = await fetch(`${base}/api/ota/envio/${envio}/publicar`, {
     method: 'POST',
     headers: { 'X-OTA-Chave': chave, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ runtime, metadata: { ...metadata, fileMetadata: { [p]: fm } }, expoConfig }),
+    body: JSON.stringify({ runtime, canal, metadata: { ...metadata, fileMetadata: { [p]: fm } }, expoConfig }),
   });
   const t = await r.text();
   if (!r.ok) {
@@ -64,6 +68,10 @@ for (const p of plataformas) {
     process.exit(1);
   }
   const j = JSON.parse(t);
+  if (canal === 'extra' && j.canal !== 'extra') {
+    console.error('::error::O servidor publicou na versão geral: o ota.js do pf-app ainda não tem a versão extra (atualize o servidor antes)');
+    process.exit(1);
+  }
   const pub = (j.publicadas ?? [{ plataforma: 'ios', id: j.id, arquivos: j.arquivos }]).find((x) => x.plataforma === p);
   if (!pub) {
     console.warn(`::warning::O servidor não publicou para ${p} (ota.js antigo no pf-app?)`);
@@ -75,5 +83,5 @@ for (const p of plataformas) {
 if (process.env.GITHUB_STEP_SUMMARY)
   fs.appendFileSync(
     process.env.GITHUB_STEP_SUMMARY,
-    `### Atualização pelo ar publicada\n${publicadas.map((p) => `- ${p.plataforma === 'ios' ? 'iPhone' : 'Android'}: runtime ${p.runtime}, ${p.arquivos} arquivos`).join('\n')}\n\nOs aparelhos com a build do mesmo runtime baixam ao abrir o app e passam a usar na abertura seguinte.\n`,
+    `### Atualização pelo ar publicada (versão ${canal})\n${publicadas.map((p) => `- ${p.plataforma === 'ios' ? 'iPhone' : 'Android'}: runtime ${p.runtime}, ${p.arquivos} arquivos`).join('\n')}\n\nOs aparelhos com a build do mesmo runtime baixam ao abrir o app e passam a usar na abertura seguinte.\n`,
   );

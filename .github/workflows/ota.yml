@@ -6,10 +6,14 @@ name: Atualização pelo ar (Porta Fidei)
 # Só vale para as builds com o mesmo "runtimeVersion" do app.json. Quando entra algo nativo novo
 # (mapa, agenda, permissão...), o runtimeVersion sobe e é preciso build nova (build-ipa.yml).
 #
+# Dois canais (desde a 0.7.7): push no ramo "main" publica a versão geral (para todos); push no ramo "extra" publica
+# a versão extra, que só os testadores de versões recebem quando escolhem "versão extra" no balão do app.
+#
 # Secret necessário: OTA_CHAVE (o mesmo valor de OTA_CHAVE no .env do servidor pf-app)
 
 on:
   push:
+    branches: [main, extra]
     paths:
       - 'src/**'
   workflow_dispatch:
@@ -48,4 +52,5 @@ jobs:
       - name: Publicar no servidor da Comunidade
         env:
           OTA_CHAVE: ${{ secrets.OTA_CHAVE }}
+          OTA_CANAL: ${{ github.ref_name == 'extra' && 'extra' || 'geral' }}
         run: node scripts/publicar-ota.mjs dist
