@@ -34,6 +34,8 @@ jobs:
   testflight:
     runs-on: macos-26
     timeout-minutes: 75
+    outputs:
+      build: ${{ steps.numero.outputs.n }}
     env:
       BUNDLE_ID: br.com.portafidei.app
     steps:
@@ -78,6 +80,7 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Número do build e chave do conteúdo
+        id: numero
         env:
           PF_CHAVE: ${{ secrets.PF_CHAVE_CONTEUDO }}
         run: |
@@ -85,6 +88,7 @@ jobs:
           [ -z "$PF_CHAVE" ] && echo "::warning::Sem o Secret PF_CHAVE_CONTEUDO: o app não vai conseguir baixar o conteúdo do CDN."
           node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('app.json','utf8'));j.expo.ios.buildNumber=String($N);j.expo.extra={...(j.expo.extra||{}),chaveConteudo:process.env.PF_CHAVE||''};fs.writeFileSync('app.json',JSON.stringify(j,null,2));console.log('versão',j.expo.version,'build',$N,'chave do conteúdo:',process.env.PF_CHAVE?'sim':'não')"
           echo "BUILD_N=$N" >> $GITHUB_ENV
+          echo "n=$N" >> $GITHUB_OUTPUT
 
       - name: Gerar o projeto iOS (Expo prebuild)
         run: npx expo prebuild --platform ios --clean --no-install
@@ -204,7 +208,7 @@ jobs:
             2>&1 | tee export.log | tail -40
           grep -qiE "EXPORT SUCCEEDED|Upload succeeded|Uploaded" export.log
           echo "### Enviado ao TestFlight: versão $(node -p "require('./app.json').expo.version") build $BUILD_N" >> $GITHUB_STEP_SUMMARY
-          echo "Em 5 a 30 minutos o build aparece no app TestFlight." >> $GITHUB_STEP_SUMMARY
+          echo "Em 5 a 30 minutos o build aparece no app TestFlight. O job seguinte põe no grupo e envia para revisão." >> $GITHUB_STEP_SUMMARY
 
       - name: Resumo dos erros (se falhar)
         if: failure()
@@ -226,3 +230,35 @@ jobs:
             xcodebuild.log
             export.log
           if-no-files-found: ignore
+
+  # Depois do envio: espera a Apple processar, põe a build no grupo externo "Comunidade" e envia para a revisão beta.
+  # Sem isso a build fica só com os testadores internos (aconteceu com a 112). Roda no Linux (não precisa de Mac).
+  revisao:
+    name: Grupo e revisão beta
+    needs: testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Pôr no grupo "Comunidade" e enviar para a revisão beta
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUNDLE_ID: br.com.portafidei.app
+          BUILD_N: ${{ needs.testflight.outputs.build }}
+          GRUPO: Comunidade
+          MENSAGEM: ${{ github.event.head_commit.message }}
+        run: |
+          TITULO=$(printf '%s' "$MENSAGEM" | head -n 1)
+          if [ -n "$TITULO" ]; then
+            export O_QUE_TESTAR="Atualização $TITULO. Use o app no dia a dia e conte o que estranhar."
+          else
+            export O_QUE_TESTAR="Use o app no dia a dia e conte o que estranhar."
+          fi
+          node scripts/testflight-revisao.mjs

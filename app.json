@@ -14,7 +14,7 @@
       "icon": "./assets/images/icon.png",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSPhotoLibraryUsageDescription": "Para escolher imagens dos avisos e eventos da Comunidade.",
+        "NSPhotoLibraryUsageDescription": "Para escolher a sua foto de perfil e as imagens dos avisos e eventos da Comunidade.",
         "LSApplicationQueriesSchemes": [
           "comgooglemaps",
           "waze"
@@ -58,7 +58,7 @@
           "imageWidth": 140,
           "dark": {
             "backgroundColor": "#0C1124",
-            "image": "./assets/images/splash-icon.png"
+            "image": "./assets/images/splash-icon-branco.png"
           }
         }
       ],
@@ -74,7 +74,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Para escolher imagens dos avisos e eventos da Comunidade.",
+          "photosPermission": "Para escolher a sua foto de perfil e as imagens dos avisos e eventos da Comunidade.",
           "cameraPermission": false,
           "microphonePermission": false
         }

@@ -32,6 +32,9 @@ const cache = new Map<string, string>();
 
 const emitir = () => ouvintes.forEach((f) => f());
 
+/** O pacote instalado agora (fora do React) */
+export const pacoteAtual = (): Estado => estado;
+
 export function usePacote(): Estado {
   return useSyncExternalStore(
     (f) => {

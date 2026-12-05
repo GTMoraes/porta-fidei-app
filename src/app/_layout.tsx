@@ -6,10 +6,11 @@ import { useEffect, useRef, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Appearance, AppState, Platform } from 'react-native';
 
+import { ligarConteudoAutomatico } from '@/conteudo/automatico';
 import { carregarPacote } from '@/conteudo/pacote';
 import { carregarChaveConteudo } from '@/conteudo/remoto';
 import { carregarAjustes, useAjustes } from '@/estado/ajustes';
-import { buscarNova } from '@/estado/atualizacaoApp';
+import { aplicarNaPrimeiraAbertura, buscarNova } from '@/estado/atualizacaoApp';
 import { registrarTarefaPush } from '@/estado/segundoPlano';
 import { FolhaOpcoes } from '@/ui/Opcoes';
 import { PilulaAtualizado } from '@/ui/PilulaAtualizado';
@@ -35,14 +36,23 @@ export default function Raiz() {
   }, [temaApp]);
 
   useEffect(() => {
-    Promise.allSettled([carregarAjustes(), carregarPacote(), carregarCache(), carregarToken(), carregarChaveConteudo()]).finally(() => {
+    const comecar = () => {
       setPronto(true);
       SplashScreen.hideAsync().catch(() => {});
       atualizar();
       reagendarLembretes().catch(() => {});
       registrarPush(true);
       registrarTarefaPush();
-    });
+      ligarConteudoAutomatico(); // textos litúrgicos: baixa sozinho se faltar e atualiza sozinho
+    };
+    Promise.allSettled([carregarAjustes(), carregarPacote(), carregarCache(), carregarToken(), carregarChaveConteudo()])
+      // app recém-instalado com o código da build: se houver versão nova pelo ar, reinicia nela ainda na abertura
+      .then(() => aplicarNaPrimeiraAbertura().catch(() => false))
+      .then((reiniciando) => {
+        // reiniciando: o app recomeça na versão nova; se por algum motivo não recomeçar, segue em 4 s
+        if (reiniciando) setTimeout(comecar, 4000);
+        else comecar();
+      });
     // push recebido com o app aberto: atualiza avisos e agenda
     const sub = Notifications.addNotificationReceivedListener((n) => {
       if (n.request.trigger && (n.request.trigger as any).type === 'push') {

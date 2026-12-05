@@ -2,8 +2,9 @@ import { File } from 'expo-file-system';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from 'react-native';
 
-import { baixarEInstalar, instalarDeArquivo, removerPacote, usePacote } from '@/conteudo/pacote';
-import { baixarConteudo, infoRemota, temDownloadDireto, type InfoRemota } from '@/conteudo/remoto';
+import { apagarConteudo, baixarAgora, useConteudoAutomatico } from '@/conteudo/automatico';
+import { baixarEInstalar, instalarDeArquivo, usePacote } from '@/conteudo/pacote';
+import { infoRemota, temDownloadDireto, type InfoRemota } from '@/conteudo/remoto';
 import { Espaco, usePaleta } from '@/tema';
 import { Aviso, Botao, Fundo, Linha, Secao } from '@/ui/base';
 
@@ -32,6 +33,20 @@ export default function Conteudo() {
   };
   const prog = (fase: string, feito: number, total: number) => setProgresso({ fase, feito, total });
 
+  // o download do CDN é o mesmo que o app faz sozinho (conteudo/automatico.ts): o progresso vem de lá
+  const auto = useConteudoAutomatico().situacao;
+  const progAuto =
+    auto && auto.fase !== 'erro' ? { fase: auto.fase === 'baixando' ? 'Baixando' : 'Instalando', feito: auto.feito, total: auto.total } : null;
+  const mostrado = progresso ?? progAuto;
+  const doCdn = async () => {
+    try {
+      await baixarAgora();
+      Alert.alert('Pronto', 'Conteúdo litúrgico instalado.');
+    } catch (e: any) {
+      Alert.alert('Não foi possível instalar', String(e?.message ?? e));
+    }
+  };
+
   const doArquivos = async () => {
     try {
       const r = await File.pickFileAsync({ mimeTypes: ['application/zip', 'application/x-zip-compressed', 'public.zip-archive'] } as any);
@@ -44,9 +59,9 @@ export default function Conteudo() {
   };
 
   const remover = () =>
-    Alert.alert('Tem certeza?', 'O conteúdo litúrgico será apagado deste aparelho. Dá para instalar de novo depois.', [
+    Alert.alert('Tem certeza?', 'O conteúdo litúrgico será apagado deste aparelho e só volta quando você baixar de novo nesta tela.', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Apagar', style: 'destructive', onPress: () => removerPacote() },
+      { text: 'Apagar', style: 'destructive', onPress: () => apagarConteudo() },
     ]);
 
   const m = pacote.manifest;
@@ -64,16 +79,16 @@ export default function Conteudo() {
           )}
         </Secao>
 
-        {progresso ? (
+        {mostrado ? (
           <Secao>
             <View style={{ padding: Espaco.xl, alignItems: 'center', gap: 10 }}>
               <ActivityIndicator color={c.destaque} />
               <Text style={{ color: c.texto }}>
-                {progresso.fase}
-                {progresso.total > 1 ? ` · ${Math.round((progresso.feito / progresso.total) * 100)}%` : ''}
+                {mostrado.fase}
+                {mostrado.total > 1 ? ` · ${Math.round((mostrado.feito / mostrado.total) * 100)}%` : ''}
               </Text>
               <View style={{ height: 6, alignSelf: 'stretch', borderRadius: 3, backgroundColor: c.separador, overflow: 'hidden' }}>
-                <View style={{ height: 6, width: `${progresso.total ? (progresso.feito / progresso.total) * 100 : 0}%`, backgroundColor: c.destaque }} />
+                <View style={{ height: 6, width: `${mostrado.total ? (mostrado.feito / mostrado.total) * 100 : 0}%`, backgroundColor: c.destaque }} />
               </View>
             </View>
           </Secao>
@@ -92,11 +107,17 @@ export default function Conteudo() {
                     titulo={m ? 'Atualizar conteúdo litúrgico' : 'Baixar conteúdo litúrgico'}
                     sub={`${(remoto.tamanho / 1e6).toFixed(1)} MB · versão de ${new Date(remoto.gerado).toLocaleDateString('pt-BR')}`}
                     icone="arrow.down.circle"
-                    onPress={() => executar(() => baixarConteudo(prog))}
+                    onPress={doCdn}
                     ultimo
                   />
                 )}
               </Secao>
+            ) : null}
+
+            {temDownloadDireto() ? (
+              <Text style={{ color: c.textoFraco, fontSize: 13, lineHeight: 18, marginHorizontal: Espaco.xl, marginTop: -Espaco.m, marginBottom: Espaco.xl }}>
+                O app baixa os textos sozinho na primeira vez e atualiza sozinho quando sai uma versão nova.
+              </Text>
             ) : null}
 
             {!temDownloadDireto() || outrasFormas ? (

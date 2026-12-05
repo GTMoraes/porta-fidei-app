@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import type { SFSymbol } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useHoje } from '@/estado/hoje';
 import { semana } from '@/comunidade/html';
@@ -10,8 +10,8 @@ import { diaAtual, diasFeitos, jornadasDeHoje, periodo, useFeitos } from '@/comu
 import { dispensado, dispensar, useArquivados, visivel } from '@/estado/arquivados';
 import { instalarApk, useApkNovo } from '@/estado/apkNovo';
 import { aplicarAtualizacao, buscarNova, useAtualizacaoPronta } from '@/estado/atualizacaoApp';
+import { baixarAgora, conferirConteudo, useConteudoAutomatico } from '@/conteudo/automatico';
 import { existe, imagemUri, usePacote } from '@/conteudo/pacote';
-import { infoRemota, type InfoRemota } from '@/conteudo/remoto';
 import { abrirRezarHoje } from '@/estado/dataRezar';
 import { dataPorExtenso, diaLiturgico } from '@/liturgia/calendario';
 import { HORAS } from '@/liturgia/horas';
@@ -57,6 +57,7 @@ export default function Hoje() {
     try {
       // puxar também procura versão nova do app (o card aparece quando terminar de baixar)
       await Promise.all([atualizar(), buscarNova()]);
+      conferirConteudo(true); // e textos litúrgicos novos (baixa em segundo plano, sem segurar o indicador)
     } finally {
       setPuxando(false);
     }
@@ -68,12 +69,11 @@ export default function Hoje() {
     }, []),
   );
 
-  // conteúdo novo no servidor (confere uma vez ao abrir)
-  const [remoto, setRemoto] = useState<InfoRemota | null>(null);
-  useEffect(() => {
-    infoRemota().then(setRemoto);
-  }, [pacote.manifest]);
-  const haAtualizacao = !!(pacote.manifest && remoto && remoto.gerado !== pacote.manifest.gerado);
+  // conteúdo litúrgico: o app baixa sozinho quando falta e atualiza sozinho (conteudo/automatico.ts). Aqui aparece
+  // o progresso da primeira vez; da atualização, só se ela falhar.
+  const { situacao: conteudo, remoto } = useConteudoAutomatico();
+  const baixandoConteudo = !!conteudo && conteudo.fase !== 'erro';
+  const falhouAtualizar = !!pacote.manifest && conteudo?.fase === 'erro';
 
   const dia = useMemo(() => diaLiturgico(hoje), [hoje]);
   const cel = dia.celebracao;
@@ -188,28 +188,59 @@ export default function Hoje() {
           </AuraDourada>
         ) : null}
 
-        {/* conteúdo litúrgico ainda não baixado, ou versão nova: no alto e com a aura dourada até a pessoa baixar */}
-        {!pacote.manifest || haAtualizacao ? (
+        {/* conteúdo litúrgico: baixando sozinho pela primeira vez (com o progresso), ou falhou (toque tenta de novo).
+            A atualização de um pacote que já existe é silenciosa; só aparece aqui se falhar. */}
+        {pacote.manifest && !falhouAtualizar ? null : baixandoConteudo && !pacote.manifest ? (
+          <View style={{ marginHorizontal: Espaco.l, marginBottom: Espaco.l, marginTop: Espaco.xs }}>
+            <Vidro style={{ borderRadius: 24 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: Espaco.l }}>
+                <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: Marca.ouro, alignItems: 'center', justifyContent: 'center' }}>
+                  <ActivityIndicator color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: c.texto, fontSize: 17, fontWeight: '600' }}>
+                    {conteudo?.fase === 'instalando' ? 'Preparando os textos litúrgicos' : 'Baixando os textos litúrgicos'}
+                  </Text>
+                  <Text style={{ color: c.textoSuave, fontSize: 14, lineHeight: 19, marginTop: 3 }}>
+                    Liturgia das Horas, Missal e santos. Uma vez só; depois funciona sem internet
+                    {remoto ? ` (${(remoto.tamanho / 1e6).toFixed(0)} MB)` : ''}. Pode usar o app enquanto isso.
+                  </Text>
+                  {conteudo?.fase === 'instalando' && conteudo.total > 1 ? (
+                    <View style={{ height: 5, borderRadius: 3, backgroundColor: c.separador, overflow: 'hidden', marginTop: 10 }}>
+                      <View style={{ height: 5, width: `${Math.round((conteudo.feito / conteudo.total) * 100)}%`, backgroundColor: Marca.ouro }} />
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            </Vidro>
+          </View>
+        ) : (
           <AuraDourada style={{ marginHorizontal: Espaco.l, marginBottom: Espaco.l, marginTop: Espaco.xs }}>
             <Pressable
               onPress={() => {
                 toque();
-                router.push('/conteudo');
+                // falhou (sem internet no meio, por exemplo): o toque tenta de novo aqui mesmo; sem tentativa ainda
+                // (sem internet ao abrir), abre a tela do conteúdo
+                if (conteudo?.fase === 'erro') baixarAgora().catch(() => {});
+                else router.push('/conteudo');
               }}>
               <Vidro style={{ borderRadius: 24 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: Espaco.l }}>
                   <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: Marca.ouro, alignItems: 'center', justifyContent: 'center' }}>
-                    <Icone nome="arrow.down" cor="#FFFFFF" tamanho={20} />
+                    <Icone nome={conteudo?.fase === 'erro' ? 'arrow.triangle.2.circlepath' : 'arrow.down'} cor="#FFFFFF" tamanho={20} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: c.texto, fontSize: 17, fontWeight: '600' }}>
-                      {pacote.manifest ? 'Atualize o conteúdo litúrgico' : 'Baixe o conteúdo litúrgico'}
+                      {pacote.manifest
+                        ? 'Não deu para atualizar os textos litúrgicos'
+                        : conteudo?.fase === 'erro'
+                          ? 'Não deu para baixar os textos litúrgicos'
+                          : 'Baixe os textos litúrgicos'}
                     </Text>
                     <Text style={{ color: c.textoSuave, fontSize: 14, lineHeight: 19, marginTop: 3 }}>
-                      {pacote.manifest
-                        ? 'Saiu uma versão nova dos textos. Toque para baixar'
-                        : 'Necessário para a Liturgia das Horas e o Missal. Uma vez só; depois funciona sem internet'}
-                      {remoto ? ` (${(remoto.tamanho / 1e6).toFixed(0)} MB).` : '.'}
+                      {conteudo?.fase === 'erro'
+                        ? 'Confira a internet e toque para tentar de novo.'
+                        : `Necessário para a Liturgia das Horas e o Missal. Uma vez só; depois funciona sem internet${remoto ? ` (${(remoto.tamanho / 1e6).toFixed(0)} MB)` : ''}.`}
                     </Text>
                   </View>
                   <Icone nome="chevron.right" cor={c.textoFraco} tamanho={15} />
@@ -217,7 +248,7 @@ export default function Hoje() {
               </Vidro>
             </Pressable>
           </AuraDourada>
-        ) : null}
+        )}
 
         {/* avisos fixados no topo */}
         {fixados.map((a) => (
