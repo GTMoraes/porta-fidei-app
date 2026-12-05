@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import type { SFSymbol } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { useHoje } from '@/estado/hoje';
 import { semana } from '@/comunidade/html';
@@ -37,6 +37,19 @@ export default function Hoje() {
   const pacote = usePacote();
   const srv = useServidor();
   const conta = useConta();
+  // círculo da conta no alto: da altura da logo (64), menor só em tela estreita, para não encostar nela
+  const { width: largura } = useWindowDimensions();
+  const circulo = Math.max(36, Math.min(64, largura - 2 * Espaco.xl - 224 - 12));
+  // o convite (sem conta) cabe numa linha no vão acima do "PORTA FIDEI": em tela estreita, letra menor e frase curta
+  const vao = largura - 2 * Espaco.xl - 70 - circulo - 10;
+  // (larguras medidas: a frase inteira tem 211 pt em letra 13 e 194 em 12; a curta, 181 em 13 e 160 em 11,5; folga
+  // de uns 6% para a fonte do Android, mais larga)
+  const convite =
+    vao >= 225
+      ? { texto: 'Toque aqui para criar sua conta →', letra: 13 }
+      : vao >= 206
+        ? { texto: 'Toque aqui para criar sua conta →', letra: 12 }
+        : { texto: 'Toque para criar sua conta →', letra: vao >= 192 ? 13 : 11.5 };
   const hoje = useHoje(); // muda sozinho à meia-noite e ao voltar para o app noutro dia
   // hora atual: refeita ao voltar para a tela, ao reabrir o app e a cada minuto
   // (antes ficava a da última vez que a tela foi desenhada, e sugeria Completas de manhã)
@@ -129,10 +142,11 @@ export default function Hoje() {
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={puxando} onRefresh={puxar} tintColor={c.destaque} colors={[c.destaque]} />}>
         {/* Cabeçalho: a logo oficial completa (brasão e nome), colorida ou branca no tema escuro. No canto direito, o
-            círculo da conta: a foto (ou a inicial) abre a tela Você; sem conta, o ícone de pessoa e, numa linha só,
-            acima do "PORTA FIDEI" (a logo tem um vão acima do nome, à direita do brasão), o convite para criar a conta. */}
-        <View style={{ paddingHorizontal: Espaco.xl, paddingTop: Espaco.xl }}>
-          <View accessible accessibilityRole="header" accessibilityLabel="Comunidade Católica Porta Fidei">
+            círculo da conta, da altura da logo: a foto (ou a inicial), com um aro discreto, abre a tela Você; sem conta,
+            o ícone de pessoa. Sem conta, também o convite numa linha só, no vão da logo acima do "PORTA FIDEI" (a 70 pt
+            da esquerda da logo começa o nome; acima dele, até 28 pt de altura, é vão); os dois levam a Entrar. */}
+        <View style={{ paddingHorizontal: Espaco.xl, paddingTop: Espaco.xl, flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flex: 1 }} accessible accessibilityRole="header" accessibilityLabel="Comunidade Católica Porta Fidei">
             <Image
               source={c.escuro ? require('@/comunidade/logo-horizontal-branco.png') : require('@/comunidade/logo-horizontal.png')}
               style={{ width: 224, height: 64 }}
@@ -148,30 +162,33 @@ export default function Hoje() {
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={conta ? `Você: ${conta.nome}` : 'Entrar ou criar conta'}
-            // a 70 pt da esquerda da logo começa o "PORTA FIDEI": daí para a direita, até 28 pt de altura, é vão
-            style={({ pressed }) => ({
-              position: 'absolute',
-              top: Espaco.xl - 3,
-              right: Espaco.xl,
-              left: conta ? undefined : Espaco.xl + 70,
-              height: 34,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-              gap: 8,
-              opacity: pressed ? 0.55 : 1,
-            })}>
+            style={({ pressed }) => ({ opacity: pressed ? 0.55 : 1 })}>
             {conta ? (
-              <Avatar foto={conta.foto} nome={conta.nome} tamanho={34} />
+              <Avatar foto={conta.foto} nome={conta.nome} tamanho={circulo} aro={c.escuro ? 'rgba(255,255,255,0.28)' : 'rgba(35,27,18,0.18)'} />
             ) : (
-              <>
-                <Text style={{ flexShrink: 1, color: c.textoFraco, fontSize: 13, lineHeight: 17 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  Toque aqui para criar sua conta →
-                </Text>
-                <Icone nome="person.crop.circle" cor={c.textoFraco} tamanho={34} />
-              </>
+              <Icone nome="person.crop.circle" cor={c.textoFraco} tamanho={circulo} />
             )}
           </Pressable>
+          {!conta ? (
+            <Pressable
+              onPress={() => {
+                toque();
+                router.push('/entrar');
+              }}
+              accessible={false}
+              style={({ pressed }) => ({
+                position: 'absolute',
+                top: Espaco.xl + 6,
+                left: Espaco.xl + 70,
+                right: Espaco.xl + circulo + 10,
+                alignItems: 'flex-end',
+                opacity: pressed ? 0.55 : 1,
+              })}>
+              <Text style={{ color: c.textoFraco, fontSize: convite.letra, lineHeight: 17 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                {convite.texto}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
         <Text style={{ color: c.textoSuave, paddingHorizontal: Espaco.xl, marginTop: Espaco.l, marginBottom: Espaco.s, fontSize: 15 }}>
           {dataPorExtenso(hoje)}
