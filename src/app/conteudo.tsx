@@ -71,7 +71,7 @@ export default function Conteudo() {
         <Secao titulo="Situação" >
           {m ? (
             <>
-              <Linha titulo={m.tipo === 'provisorio' ? 'Pacote provisório de demonstração' : 'Pacote oficial'} sub={m.descricao} icone="checkmark.seal" />
+              <Linha titulo={m.tipo === 'provisorio' ? 'Pacote provisório de demonstração' : 'Pacote oficial'} sub={m.descricao.replace(/\s*\(uso exclusivo[^)]*\)/i, '')} icone="checkmark.seal" />
               <Linha titulo={`${m.arquivos.length.toLocaleString('pt-BR')} textos · ${m.imagens.length} imagens`} sub={`Gerado em ${new Date(m.gerado).toLocaleDateString('pt-BR')}`} icone="books.vertical" ultimo />
             </>
           ) : (

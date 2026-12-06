@@ -1,6 +1,7 @@
 // Pacote de conteúdo litúrgico.
 // O app não traz texto litúrgico no código: ele lê um pacote (.zip) instalado na pasta do app.
-// Na demonstração, o pacote é provisório e fica só no aparelho do Gabriel.
+// Na demonstração (fase de testes com um grupo da Comunidade), o pacote é provisório. Os pacotes gerados até 06/12/2026
+// trazem na descrição "(uso exclusivo no aparelho do Gabriel)": a tela Conteúdo litúrgico não mostra esse trecho.
 // Na versão oficial, o pacote vem da digitalização da Comunidade ou da licença da CNBB.
 
 import { Directory, File, Paths } from 'expo-file-system';
