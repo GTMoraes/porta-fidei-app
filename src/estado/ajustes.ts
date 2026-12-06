@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import type { Hora } from '@/liturgia/horas';
 
+import { mudouLocal } from './sincroniaFila';
+
 export interface Lembrete {
   ativo: boolean;
   hora: number;
@@ -96,18 +98,31 @@ let atual: Ajustes = PADRAO;
 let carregado = false;
 const ouvintes = new Set<() => void>();
 
+const comPadrao = (salvo: Partial<Ajustes>): Ajustes => ({ ...PADRAO, ...salvo, lembretes: { ...PADRAO.lembretes, ...(salvo.lembretes ?? {}) } });
+
 export async function carregarAjustes() {
   try {
     const bruto = await AsyncStorage.getItem(CHAVE);
-    if (bruto) {
-      const salvo = JSON.parse(bruto);
-      atual = { ...PADRAO, ...salvo, lembretes: { ...PADRAO.lembretes, ...(salvo.lembretes ?? {}) } };
-    }
+    if (bruto) atual = comPadrao(JSON.parse(bruto));
   } catch {
     atual = PADRAO;
   }
   carregado = true;
   ouvintes.forEach((f) => f());
+}
+
+/** Troca pelos ajustes que vieram da conta (estado/sincronia.ts; não avisa a sincronia). Só os campos conhecidos. */
+export function substituirAjustes(v: unknown) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return;
+  const o = v as Record<string, unknown>;
+  const conhecidos: Partial<Ajustes> = {};
+  for (const k of Object.keys(PADRAO) as (keyof Ajustes)[]) {
+    const x = o[k];
+    if (x !== undefined && x !== null && typeof x === typeof PADRAO[k] && Array.isArray(x) === Array.isArray(PADRAO[k])) (conhecidos as Record<string, unknown>)[k] = x;
+  }
+  atual = comPadrao(conhecidos);
+  ouvintes.forEach((f) => f());
+  AsyncStorage.setItem(CHAVE, JSON.stringify(atual)).catch(() => {});
 }
 
 export function ajustesCarregados() {
@@ -122,6 +137,7 @@ export function mudarAjustes(parcial: Partial<Ajustes>) {
   atual = { ...atual, ...parcial };
   ouvintes.forEach((f) => f());
   AsyncStorage.setItem(CHAVE, JSON.stringify(atual)).catch(() => {});
+  mudouLocal('ajustes');
 }
 
 export function useAjustes(): Ajustes {

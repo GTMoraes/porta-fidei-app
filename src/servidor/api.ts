@@ -457,6 +457,37 @@ export async function marcarInteresse(evento: string, sim: boolean) {
 }
 export const listarInteressados = (evento: string) => contaReq(`/eventos/${evento}/interessados`, 'GET') as Promise<Interessado[]>;
 
+// ---------------- dados pessoais guardados na conta (0.7.11; estado/sincronia.ts)
+export interface DadoConta {
+  valor: unknown;
+  versao: number;
+}
+export const lerDadosConta = () => contaReq('/dados', 'GET') as Promise<{ dados: Record<string, DadoConta> }>;
+/** Grava um dado na conta. `base`: a versão que este aparelho conhecia (null: nunca gravou). Se outro aparelho
+ *  gravou antes, volta o que está na conta (`conflito`) para juntar e gravar de novo. */
+export async function gravarDadoConta(chave: string, valor: unknown, base: number | null): Promise<{ versao: number } | { conflito: DadoConta }> {
+  if (!token) throw new Error('sem conta');
+  const r = await comTempo(
+    `${SERVIDOR}/api/conta/dados/${chave}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...cabecalhoApp(), Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ valor, base }),
+    },
+    15000,
+  );
+  if (r.status === 409) {
+    const j = (await r.json()) as DadoConta;
+    return { conflito: { valor: j.valor, versao: j.versao } };
+  }
+  if (r.status === 401) {
+    await guardarConta(null, null);
+    throw new Error(SESSAO_TERMINOU);
+  }
+  if (!r.ok) throw new Error(await msgErro(r));
+  return (await r.json()) as { versao: number };
+}
+
 export async function apagarMinhaConta() {
   await contaReq('', 'DELETE');
   await guardarConta(null, null);

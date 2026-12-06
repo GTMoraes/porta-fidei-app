@@ -1,5 +1,5 @@
 // Jornada de oração: novena, Quaresma de São Miguel ou Cerco de Jericó. Mostra o texto do dia,
-// permite ver os outros dias e marcar "Rezei hoje" (só no aparelho). `data` (vindo do Rezar com outro dia
+// permite ver os outros dias e marcar "Rezei hoje" (no aparelho e, com conta, na conta). `data` (vindo do Rezar com outro dia
 // escolhido): abre no dia da jornada que cai naquela data.
 
 import { useLocalSearchParams } from 'expo-router';

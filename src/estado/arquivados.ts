@@ -1,26 +1,45 @@
-// Avisos arquivados por esta pessoa (só no aparelho). A chave inclui a data da última edição:
-// se a coordenação corrigir o aviso, ele volta a aparecer.
+// Avisos arquivados por esta pessoa: no aparelho e, com conta, também na conta (estado/sincronia.ts, desde a 0.7.11).
+// A chave inclui a data da última edição: se a coordenação corrigir o aviso, ele volta a aparecer.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import type { Aviso } from '@/servidor/api';
 
+import { mudouLocal } from './sincroniaFila';
+
 const CHAVE = 'pf.avisos.arquivados.v1';
 let lista = new Set<string>();
 let carregado = false;
+let carregando: Promise<void> = Promise.resolve();
 const ouvintes = new Set<() => void>();
 const emitir = () => ouvintes.forEach((f) => f());
+const normalizarLista = (v: unknown) => new Set((Array.isArray(v) ? v : []).filter((k): k is string => typeof k === 'string' && k.length < 200));
 
-async function carregar() {
-  if (carregado) return;
+function carregar() {
+  if (carregado) return carregando;
   carregado = true;
-  try {
-    const b = await AsyncStorage.getItem(CHAVE);
-    if (b) lista = new Set(JSON.parse(b));
-  } catch {}
-  emitir();
+  carregando = (async () => {
+    try {
+      const b = await AsyncStorage.getItem(CHAVE);
+      if (b) lista = normalizarLista(JSON.parse(b));
+    } catch {}
+    emitir();
+  })();
+  return carregando;
 }
+
+// ---------------- sincronia com a conta (estado/sincronia.ts)
+export const carregarArquivados = () => carregar();
+export const lerArquivados = (): string[] => [...lista].sort();
+/** Troca pelo que veio da conta (não avisa a sincronia) */
+export function substituirArquivados(v: unknown) {
+  lista = normalizarLista(v);
+  emitir();
+  AsyncStorage.setItem(CHAVE, JSON.stringify([...lista])).catch(() => {});
+}
+/** Junta aparelho e conta: o que foi arquivado, removido ou dispensado em qualquer um dos dois */
+export const juntarArquivados = (local: unknown, conta: unknown): string[] => [...new Set([...normalizarLista(conta), ...normalizarLista(local)])].sort();
 
 export const chaveAviso = (a: Aviso) => `${a.id}@${a.atualizado ?? a.criado}`;
 /** Removido deste aparelho: some de vez (mesmo se for corrigido depois) */
@@ -37,6 +56,7 @@ export function dispensar(a: Aviso) {
   lista = n;
   emitir();
   AsyncStorage.setItem(CHAVE, JSON.stringify([...n])).catch(() => {});
+  mudouLocal('arquivados');
 }
 
 export function remover(a: Aviso) {
@@ -46,6 +66,7 @@ export function remover(a: Aviso) {
   lista = n;
   emitir();
   AsyncStorage.setItem(CHAVE, JSON.stringify([...n])).catch(() => {});
+  mudouLocal('arquivados');
 }
 
 export function useArquivados(): Set<string> {
@@ -78,4 +99,5 @@ export function arquivar(a: Aviso, sim: boolean, existentes?: Aviso[]) {
   lista = n;
   emitir();
   AsyncStorage.setItem(CHAVE, JSON.stringify([...n])).catch(() => {});
+  mudouLocal('arquivados');
 }

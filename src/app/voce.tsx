@@ -1,7 +1,7 @@
 // "Você": o que é da pessoa num lugar só. Abre pelo círculo da foto no alto da Hoje (só com conta; sem conta o
 // círculo leva a Entrar ou criar conta). No alto, foto, nome e @usuário (o toque abre o Perfil, app/conta.tsx);
 // depois os favoritos (os mesmos do Rezar), os vistos recentemente, as comissões, a Administração (quem tem tarefas
-// no app) e os Ajustes. Favoritos e recentes são do aparelho, não da conta.
+// no app) e os Ajustes. Favoritos e recentes ficam no aparelho e, com conta, também na conta (estado/sincronia.ts).
 
 import { useRouter } from 'expo-router';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
@@ -20,7 +20,7 @@ export default function TelaVoce() {
   const comissoes = (conta?.comissoes ?? []).map((x) => (x.coordenador ? `${x.nome} (coordenação)` : x.nome));
 
   const limpar = () =>
-    Alert.alert('Tem certeza?', 'A lista de vistos recentemente fica vazia neste aparelho. Os favoritos continuam.', [
+    Alert.alert('Tem certeza?', 'A lista de vistos recentemente fica vazia. Os favoritos continuam.', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Limpar', style: 'destructive', onPress: limparRecentes },
     ]);

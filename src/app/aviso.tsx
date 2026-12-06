@@ -9,7 +9,6 @@ import { Aviso as Caixa, Botao, Fundo, Icone, Secao, Vidro } from '@/ui/base';
 import { BotoesLink, ImagemInteira, PlayerVideo, TextoComLinks } from '@/ui/Midia';
 import { dataHoraCurta, diaEHora } from '@/util/datas';
 import { ehLinkDoApp } from '@/util/destinos';
-import { APARELHO } from '@/util/plataforma';
 
 export default function TelaAviso() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,7 +32,7 @@ export default function TelaAviso() {
 
   const fim = encerrado(a);
   const confirmarRemover = () =>
-    Alert.alert('Tem certeza?', `O aviso some deste ${APARELHO} de vez. Para os outros membros nada muda.`, [
+    Alert.alert('Tem certeza?', 'O aviso some para você de vez. Para os outros membros nada muda.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Remover',
@@ -93,16 +92,16 @@ export default function TelaAviso() {
         <BotoesLink botoes={a.botoes} />
         <View style={{ marginHorizontal: Espaco.l, gap: 12, marginBottom: 50 }}>
           {fim ? (
-            <Botao titulo={`Remover deste ${APARELHO}`} icone="trash" tipo="perigo" onPress={confirmarRemover} />
+            <Botao titulo="Remover para mim" icone="trash" tipo="perigo" onPress={confirmarRemover} />
           ) : arquivado(arquivados, a) ? (
             <>
               <Botao titulo="Voltar para Avisos" icone="tray.and.arrow.up" tipo="secundario" onPress={() => arquivar(a, false)} />
               <Botao
-                titulo={`Remover deste ${APARELHO}`}
+                titulo="Remover para mim"
                 icone="trash"
                 tipo="perigo"
                 onPress={() =>
-                  Alert.alert('Tem certeza?', `O aviso some deste ${APARELHO} de vez. Para os outros membros nada muda.`, [
+                  Alert.alert('Tem certeza?', 'O aviso some para você de vez. Para os outros membros nada muda.', [
                     { text: 'Cancelar', style: 'cancel' },
                     {
                       text: 'Remover',

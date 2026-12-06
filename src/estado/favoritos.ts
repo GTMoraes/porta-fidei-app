@@ -1,10 +1,13 @@
-// Favoritos (estrela no texto) e abertos recentemente, só neste aparelho. Os favoritos ficam no Rezar e na tela
-// Você; os recentes, na tela de busca (os 8 primeiros) e na Você (todos). Além dos textos do pacote, guardam as orações, propostas e jornadas da
+// Favoritos (estrela no texto) e abertos recentemente: no aparelho e, com conta, também na conta (estado/sincronia.ts,
+// desde a 0.7.11). Os favoritos ficam no Rezar e na tela Você; os recentes, na tela de busca (os 8 primeiros) e na
+// Você (todos). Além dos textos do pacote, guardam as orações, propostas e jornadas da
 // Comunidade (arquivo "@oracao:<id>", "@proposta:<id>", "@jornada:<id>"), que abrem pelas telas delas.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useSyncExternalStore } from 'react';
+
+import { mudouLocal } from './sincroniaFila';
 
 export interface ItemSalvo {
   arquivo: string;
@@ -23,15 +26,43 @@ const emitir = () => ouvintes.forEach((f) => f());
 const salvar = () => AsyncStorage.setItem(CHAVE, JSON.stringify(estado)).catch(() => {});
 const mesmo = (a: ItemSalvo, b: ItemSalvo) => a.arquivo === b.arquivo && (a.desde ?? '') === (b.desde ?? '');
 
+let carregando: Promise<void> = Promise.resolve();
 function carregar() {
-  if (iniciado) return;
+  if (iniciado) return carregando;
   iniciado = true;
-  AsyncStorage.getItem(CHAVE)
+  carregando = AsyncStorage.getItem(CHAVE)
     .then((b) => {
-      if (b) estado = { favoritos: [], recentes: [], ...JSON.parse(b) };
+      if (b) estado = normalizar(JSON.parse(b));
     })
     .catch(() => {})
     .finally(emitir);
+  return carregando;
+}
+
+const itens = (l: unknown): ItemSalvo[] =>
+  (Array.isArray(l) ? l : [])
+    .filter((i): i is ItemSalvo => !!i && typeof i.arquivo === 'string' && typeof i.titulo === 'string' && !!i.arquivo)
+    .map((i) => ({ arquivo: i.arquivo, titulo: i.titulo, ...(i.desde ? { desde: String(i.desde) } : {}), ...(i.ate ? { ate: String(i.ate) } : {}) }));
+const unicos = (l: ItemSalvo[]) => l.filter((x, i) => l.findIndex((y) => mesmo(x, y)) === i);
+function normalizar(v: unknown): Estado {
+  const o = (v ?? {}) as Partial<Estado>;
+  return { favoritos: unicos(itens(o.favoritos)), recentes: unicos(itens(o.recentes)).slice(0, MAX_RECENTES) };
+}
+
+// ---------------- sincronia com a conta (estado/sincronia.ts)
+export const carregarFavoritos = () => carregar();
+export const lerFavoritos = (): Estado => estado;
+/** Troca pelo que veio da conta (não avisa a sincronia) */
+export function substituirFavoritos(v: unknown) {
+  estado = normalizar(v);
+  salvar();
+  emitir();
+}
+/** Junta aparelho e conta: favoritos dos dois (os da conta primeiro); recentes deste aparelho primeiro */
+export function juntarFavoritos(local: unknown, conta: unknown): Estado {
+  const l = normalizar(local);
+  const c = normalizar(conta);
+  return normalizar({ favoritos: [...c.favoritos, ...l.favoritos], recentes: [...l.recentes, ...c.recentes] });
 }
 
 export function useSalvos(): Estado {
@@ -52,21 +83,28 @@ export function alternarFavorito(i: ItemSalvo) {
   estado = { ...estado, favoritos: ja ? estado.favoritos.filter((x) => !mesmo(x, i)) : [...estado.favoritos, i] };
   salvar();
   emitir();
+  mudouLocal('favoritos');
   return !ja;
 }
 
 export function registrarRecente(i: ItemSalvo) {
   if (!i.arquivo || !i.titulo) return;
   carregar();
-  estado = { ...estado, recentes: [i, ...estado.recentes.filter((x) => !mesmo(x, i))].slice(0, MAX_RECENTES) };
-  salvar();
-  emitir();
+  carregando.then(() => {
+    // o primeiro da lista já é este: nada muda (não grava nem manda para a conta de novo)
+    if (estado.recentes[0] && mesmo(estado.recentes[0], i) && estado.recentes[0].titulo === i.titulo) return;
+    estado = { ...estado, recentes: [i, ...estado.recentes.filter((x) => !mesmo(x, i))].slice(0, MAX_RECENTES) };
+    salvar();
+    emitir();
+    mudouLocal('favoritos');
+  });
 }
 
 export function limparRecentes() {
   estado = { ...estado, recentes: [] };
   salvar();
   emitir();
+  mudouLocal('favoritos');
 }
 
 /** Item de favorito/recente para uma oração, proposta ou jornada da Comunidade */

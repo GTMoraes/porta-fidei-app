@@ -19,7 +19,6 @@ import { CalendarioAgenda, diaIso, LinhaEvento, LinhaRotina } from '@/ui/Agenda'
 import { CapaVideo, ImagemInteira } from '@/ui/Midia';
 import { Segmentos } from '@/ui/Segmentos';
 import { useSubirAoTopo } from '@/ui/subirAoTopo';
-import { APARELHO } from '@/util/plataforma';
 import { useFolgaAbas } from '@/ui/AbasAndroid';
 
 export default function Agenda() {
@@ -117,7 +116,7 @@ export default function Agenda() {
     else marcarVisto('avisos', avisos);
   });
   const confirmarRemover = (a: AvisoT, desfazer?: () => void) =>
-    Alert.alert('Tem certeza?', `O aviso some deste ${APARELHO} de vez. Para os outros membros nada muda.`, [
+    Alert.alert('Tem certeza?', 'O aviso some para você de vez. Para os outros membros nada muda.', [
       { text: 'Cancelar', style: 'cancel', onPress: desfazer },
       { text: 'Remover', style: 'destructive', onPress: () => remover(a) },
     ]);

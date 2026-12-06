@@ -19,6 +19,7 @@ import { BalaoTestes } from '@/ui/BalaoTestes';
 import { FolhaOpcoes } from '@/ui/Opcoes';
 import { PilulaAtualizado } from '@/ui/PilulaAtualizado';
 import { reagendarLembretes } from '@/estado/lembretes';
+import { iniciarSincronia } from '@/estado/sincronia';
 import { registrarPush } from '@/estado/push';
 import { atualizar, carregarCache, carregarToken } from '@/servidor/api';
 import { fonteTitulo, usePaleta } from '@/tema';
@@ -51,6 +52,7 @@ export default function Raiz() {
       SplashScreen.hideAsync().catch(() => {});
       atualizar();
       reagendarLembretes().catch(() => {});
+      iniciarSincronia(); // com conta: favoritos, jornadas, avisos arquivados e ajustes também na conta
       registrarPush(true);
       registrarTarefaPush();
       ligarConteudoAutomatico(); // textos litúrgicos: baixa sozinho se faltar e atualiza sozinho

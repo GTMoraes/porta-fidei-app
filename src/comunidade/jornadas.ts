@@ -1,10 +1,11 @@
 // Jornadas de oração (novenas, Quaresma de São Miguel, Cerco de Jericó): período, dia atual e
-// marcação "Rezei hoje", guardada só no aparelho.
+// marcação "Rezei hoje", guardada no aparelho e, com conta, também na conta (estado/sincronia.ts, desde a 0.7.11).
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import { somaDias } from '@/liturgia/calendario';
+import { mudouLocal } from '@/estado/sincroniaFila';
 import type { Jornada } from '@/servidor/api';
 
 export interface Periodo {
@@ -47,15 +48,47 @@ type Feitos = Record<string, string[]>; // `${id}@${inicio}` -> datas rezadas
 let feitos: Feitos = {};
 const ouvintes = new Set<() => void>();
 let carregado = false;
+let carregando: Promise<void> = Promise.resolve();
 
-async function carregar() {
-  if (carregado) return;
+function carregar() {
+  if (carregado) return carregando;
   carregado = true;
-  try {
-    const b = await AsyncStorage.getItem(CHAVE);
-    if (b) feitos = JSON.parse(b);
-  } catch {}
+  carregando = (async () => {
+    try {
+      const b = await AsyncStorage.getItem(CHAVE);
+      if (b) feitos = normalizarFeitos(JSON.parse(b));
+    } catch {}
+    ouvintes.forEach((f) => f());
+  })();
+  return carregando;
+}
+
+function normalizarFeitos(v: unknown): Feitos {
+  const r: Feitos = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return r;
+  for (const [k, l] of Object.entries(v as Record<string, unknown>))
+    if (k.includes('@') && Array.isArray(l)) {
+      const datas = [...new Set(l.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
+      if (datas.length) r[k] = datas;
+    }
+  return r;
+}
+
+// ---------------- sincronia com a conta (estado/sincronia.ts, desde a 0.7.11)
+export const carregarFeitos = () => carregar();
+export const lerFeitos = (): Feitos => feitos;
+/** Troca pelo que veio da conta (não avisa a sincronia) */
+export function substituirFeitos(v: unknown) {
+  feitos = normalizarFeitos(v);
   ouvintes.forEach((f) => f());
+  AsyncStorage.setItem(CHAVE, JSON.stringify(feitos)).catch(() => {});
+}
+/** Junta aparelho e conta: os dias rezados dos dois */
+export function juntarFeitos(local: unknown, conta: unknown): Feitos {
+  const l = normalizarFeitos(local);
+  const r: Feitos = normalizarFeitos(conta);
+  for (const [k, d] of Object.entries(l)) r[k] = [...new Set([...(r[k] ?? []), ...d])].sort();
+  return r;
 }
 
 const chave = (j: Jornada, p: Periodo) => `${j.id}@${p.inicio}`;
@@ -84,4 +117,5 @@ export function marcar(j: Jornada, p: Periodo, data: string, feito: boolean) {
   for (const key of Object.keys(feitos)) if (key.split('@')[1] < limite) delete feitos[key];
   ouvintes.forEach((f) => f());
   AsyncStorage.setItem(CHAVE, JSON.stringify(feitos)).catch(() => {});
+  mudouLocal('jornadas');
 }
