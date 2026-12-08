@@ -2,13 +2,15 @@
 // sempre hoje (e leva ao Rezar); no Rezar mostra o dia escolhido na folhinha, com a data por extenso em cima.
 
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { imagemUri, usePacote } from '@/conteudo/pacote';
+import { useAjustandoImagens, useImagemAjustada } from '@/estado/ajusteImagens';
 import { COR_HEX, NOME_COR, NOME_GRAU, NOME_TEMPO, dataPorExtenso, diaLiturgico } from '@/liturgia/calendario';
 import { Espaco, fonteTitulo, usePaleta } from '@/tema';
-import { toque, Vidro } from './base';
+import { Icone, toque, Vidro } from './base';
 
 const ROMANO = ['', 'I', 'II', 'III', 'IV'];
 
@@ -29,7 +31,14 @@ export function CartaoDoDia({
   usePacote(); // a pintura do dia vem do conteúdo litúrgico
   const dia = useMemo(() => diaLiturgico(data), [data]);
   const cel = dia.celebracao;
-  const pintura = cel.slug ? imagemUri(`paints/${cel.slug}`) : undefined;
+  // a pintura do pacote, ou a que o administrador pôs no lugar, com o recorte dele (0.7.13)
+  const ajuste = useImagemAjustada('dia', cel.slug);
+  const ajustando = useAjustandoImagens() && !!cel.slug;
+  const pintura = ajuste.uri ?? (cel.slug ? imagemUri(`paints/${cel.slug}`) : undefined);
+  const ajustar = () => {
+    toque();
+    router.push({ pathname: '/ajustar-imagem', params: { tipo: 'dia', slug: cel.slug!, nome: cel.nome } });
+  };
   return (
     <Pressable
       onPress={() => {
@@ -38,7 +47,17 @@ export function CartaoDoDia({
       }}
       style={[{ marginHorizontal: Espaco.l }, style]}>
       <Vidro style={{ borderRadius: 28 }}>
-        {pintura ? <Image source={{ uri: pintura }} style={{ height: alturaPintura }} contentFit="cover" transition={250} /> : null}
+        {/* as pinturas são todas em pé: o recorte fica perto do alto (rosto e cabeça), não no meio (0.7.12) */}
+        {pintura ? (
+          <View>
+            <Image source={{ uri: pintura }} style={{ height: alturaPintura }} contentFit="cover" contentPosition={{ top: `${ajuste.foco}%`, left: '50%' }} transition={250} />
+            {ajustando ? <BotaoAjustar texto="Ajustar imagem" onPress={ajustar} flutuante /> : null}
+          </View>
+        ) : ajustando ? (
+          <View style={{ paddingTop: Espaco.m, paddingHorizontal: Espaco.l, alignItems: 'flex-end' }}>
+            <BotaoAjustar texto="Pôr uma imagem" onPress={ajustar} />
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row' }}>
           <View style={{ width: 6, backgroundColor: COR_HEX[cel.cor], opacity: cel.cor === 'branco' ? 1 : 0.9 }} />
           <View style={{ flex: 1, padding: Espaco.l }}>
@@ -71,5 +90,29 @@ function Etiqueta({ texto, cor }: { texto: string; cor?: string }) {
       {cor ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: cor, borderWidth: 0.5, borderColor: 'rgba(0,0,0,0.2)' }} /> : null}
       <Text style={{ color: c.textoSuave, fontSize: 12.5 }}>{texto}</Text>
     </View>
+  );
+}
+
+/** "Ajustar imagem" do administrador (estado/ajusteImagens.ts) */
+function BotaoAjustar({ texto, onPress, flutuante }: { texto: string; onPress: () => void; flutuante?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      hitSlop={8}
+      style={({ pressed }) => ({
+        ...(flutuante ? { position: 'absolute' as const, top: 10, right: 10 } : {}),
+        opacity: pressed ? 0.7 : 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingVertical: 7,
+        paddingHorizontal: 12,
+        borderRadius: 16,
+        backgroundColor: 'rgba(20,20,28,0.72)',
+      })}>
+      <Icone nome="crop" cor="#FFFFFF" tamanho={14} />
+      <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' }}>{texto}</Text>
+    </Pressable>
   );
 }

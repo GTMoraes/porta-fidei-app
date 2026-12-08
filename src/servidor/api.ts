@@ -155,6 +155,9 @@ export interface Comunidade {
   rotinas?: Rotina[]; // servidor 0.6.10 em diante
   excecoes?: ExcecaoRotina[]; // servidor 0.6.11 em diante
   comissoes?: ComissaoPublica[]; // servidor 0.7.0 em diante (só o nome; quem está em cada uma não é público)
+  /** recorte e imagem trocada das pinturas do dia e da vida do santo (servidor de 08/12/2026; estado/ajusteImagens.ts).
+   *  Chave "dia:<slug>" ou "santo:<slug>"; `arquivo` é relativo a /imagens/ */
+  imagens?: Record<string, { foco: number | null; arquivo: string | null }>;
 }
 export interface ComissaoPublica {
   id: string;
@@ -511,6 +514,13 @@ async function admin(caminho: string, metodo: string, corpo?: unknown, ms = 1200
   }
   return r.status === 204 ? null : r.json();
 }
+
+// ---------------- ajuste das imagens do dia e da vida do santo (0.7.13, só administrador)
+export type TipoImagem = 'dia' | 'santo';
+export const salvarFocoImagem = (tipo: TipoImagem, slug: string, foco: number) => admin(`/imagens-ajuste/${tipo}/${slug}`, 'PUT', { foco });
+export const trocarImagem = (tipo: TipoImagem, slug: string, base64: string, mime: string) =>
+  admin(`/imagens-ajuste/${tipo}/${slug}/imagem`, 'POST', { base64, tipo: mime }, 90000);
+export const voltarImagemOriginal = (tipo: TipoImagem, slug: string) => admin(`/imagens-ajuste/${tipo}/${slug}`, 'DELETE');
 
 // ---------------- Pessoas e comissões (Administração)
 export const listarPessoas = (q = '') => admin(`/pessoas${q ? `?q=${encodeURIComponent(q)}` : ''}`, 'GET') as Promise<Pessoa[]>;

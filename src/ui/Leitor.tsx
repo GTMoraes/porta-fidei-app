@@ -183,6 +183,10 @@ export function Leitor({ corpo, titulo, subtitulo, permitirSilencio, topo, baseU
         router.push({ pathname: '/martirologio', params: { data: m.href.replace('pf://martirologio/', '') } });
       } else if (m.href.startsWith('pf://abrir/')) {
         router.push({ pathname: '/texto', params: { arquivo: m.href.replace('pf://abrir/', ''), titulo: m.titulo ?? '' } });
+      } else if (m.href.startsWith('pf://ajustar-imagem/')) {
+        // administrador com os ajustes de imagem ligados (vida do santo): app/ajustar-imagem.tsx
+        const [tipo, slug] = m.href.replace('pf://ajustar-imagem/', '').split('/');
+        router.push({ pathname: '/ajustar-imagem', params: { tipo, slug, nome: m.titulo ?? '' } });
       } else if (m.href.startsWith('pf://biblia/')) {
         // referência bíblica sublinhada no texto: o card da passagem (app/passagem.tsx)
         toque();

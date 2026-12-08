@@ -5,6 +5,8 @@
 //  - Empurrar contra a borda (ou jogar com força para o lado): esconde, deixando só 20% à mostra. Um toque traz de volta.
 //  - Tocar: menu com a troca de versão, "Procurar versão nova" e "Esconder o balão" (até abrir o app de novo).
 // "G" = versão geral, "E" = versão extra (a que está rodando agora). A posição fica guardada no aparelho.
+// Administrador (0.7.13): no menu também "Ligar/Desligar os ajustes de imagem" (estado/ajusteImagens.ts); ligado,
+// o balão ganha um pontinho dourado.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
@@ -14,7 +16,9 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { alternarAjusteImagens, useAjusteLigado } from '@/estado/ajusteImagens';
 import { canalRodando, trocarCanal, type Canal } from '@/estado/canal';
+import { useServidor } from '@/servidor/api';
 import { Marca } from '@/tema';
 import { toque } from '@/ui/base';
 import { mostrarOpcoes } from '@/ui/Opcoes';
@@ -33,6 +37,8 @@ export function BalaoTestes() {
   const [oculto, setOculto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const canal = canalRodando();
+  const admin = !!useServidor().conta?.admin;
+  const ajustes = useAjusteLigado() && admin;
 
   const minY = ins.top + MARGEM;
   const maxY = H - ins.bottom - TAM - MARGEM;
@@ -76,6 +82,7 @@ export function BalaoTestes() {
     mostrarOpcoes(canal === 'extra' ? 'Você está na versão extra' : 'Você está na versão geral', [
       { rotulo: outro === 'extra' ? 'Usar a versão extra' : 'Voltar para a versão geral', onPress: () => trocar(outro) },
       { rotulo: 'Procurar versão nova', onPress: () => trocar(canal) },
+      ...(admin ? [{ rotulo: ajustes ? 'Desligar os ajustes de imagem' : 'Ligar os ajustes de imagem', onPress: alternarAjusteImagens }] : []),
       { rotulo: 'Esconder o balão até abrir o app de novo', onPress: () => setOculto(true) },
     ]);
   };
@@ -148,6 +155,9 @@ export function BalaoTestes() {
               {extra ? 'E' : 'G'}
             </Text>
           )}
+          {ajustes ? (
+            <View style={{ position: 'absolute', top: 1, right: 1, width: 12, height: 12, borderRadius: 6, backgroundColor: extra ? '#FFFFFF' : Marca.ouro, borderWidth: 1.5, borderColor: 'rgba(52,52,64,0.88)' }} />
+          ) : null}
         </Animated.View>
       </GestureDetector>
     </View>

@@ -72,6 +72,14 @@ export const existe = (arquivo: string) => arquivos.has(arquivo);
 export const pastaUri = (rel: string) => uriDe(rel.endsWith('/') ? rel : rel + '/');
 export const temImagem = (rel: string) => imagens.has(rel);
 export const imagemUri = (rel: string) => (imagens.has(rel) ? uriDe(`img/${rel}.jpg`) : undefined);
+/** Imagem da página do santo (0.7.12): a pintura do dia (`paints/`, de 354 a 900 px) quando existe para o mesmo santo
+ *  ou festa; senão a do santo (`santos/`, muitas vezes pequena: a da Imaculada tem 100 px). Das 30 que têm as duas, a
+ *  pintura é maior em 29. */
+export function imagemDoSanto(arquivo: string, pedida?: string): string | undefined {
+  const slug = arquivo.startsWith('santos/') ? arquivo.slice(7) : pedida?.startsWith('santos/') ? pedida.slice(7) : null;
+  if (slug && imagens.has(`paints/${slug}`)) return `paints/${slug}`;
+  return pedida && imagens.has(pedida) ? pedida : undefined;
+}
 /** Imagem do pacote como data URI: o WebView do iOS não lê arquivos locais a partir de HTML montado em memória */
 export async function imagemDataUri(rel: string): Promise<string | undefined> {
   if (!imagens.has(rel)) return undefined;
