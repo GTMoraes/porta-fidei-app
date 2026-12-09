@@ -148,6 +148,7 @@ export default function Admin() {
               ? [
                   { titulo: 'Pessoas', sub: 'Contas, tarefas no app, comissões e senha provisória', icone: 'person.crop.circle', onPress: () => router.push('/pessoas') },
                   { titulo: 'Comissões', sub: 'Quem está em cada uma e quem coordena', icone: 'person.2', onPress: () => router.push('/comissoes') },
+                  { titulo: 'Registro de ações', sub: 'Quem mudou o quê na Administração e nas contas', icone: 'clock.arrow.circlepath', onPress: () => router.push('/registro') },
                 ]
               : coordenacoes(conta).map((cm) => ({
                   titulo: cm.nome,

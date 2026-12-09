@@ -193,6 +193,12 @@ export default function TelaPessoa() {
         </Secao>
 
         <Secao titulo="Conta">
+          <Linha
+            titulo="O que esta pessoa fez"
+            sub="Registro de ações da conta (desde 08/12/2026)"
+            icone="clock.arrow.circlepath"
+            onPress={() => router.push({ pathname: '/registro', params: { usuario: p.id, nome: p.nome } })}
+          />
           <Linha titulo="Gerar senha provisória" sub="Para quem esqueceu a senha" icone="key" onPress={senhaProvisoria} ultimo={souEu} />
           {souEu ? null : (
             <Linha

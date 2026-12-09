@@ -38,7 +38,8 @@ export function BalaoTestes() {
   const [ocupado, setOcupado] = useState(false);
   const canal = canalRodando();
   const admin = !!useServidor().conta?.admin;
-  const ajustes = useAjusteLigado() && admin;
+  const ligado = useAjusteLigado();
+  const ajustes = ligado && admin;
 
   const minY = ins.top + MARGEM;
   const maxY = H - ins.bottom - TAM - MARGEM;
@@ -71,7 +72,8 @@ export function BalaoTestes() {
     setOcupado(true);
     const r = await trocarCanal(c);
     setOcupado(false);
-    if (r === 'sem-extra') Alert.alert('Sem versão extra', 'Ainda não há uma versão extra publicada para esta build. O app continua na versão geral.');
+    // sem extra publicada, ou extra igual à geral (o servidor manda a geral; ota.yml faz a extra acompanhar o main)
+    if (r === 'sem-extra') Alert.alert('Nada de novo na extra', 'A versão extra não tem nada diferente da geral agora. O app continua na versão geral.');
     else if (r === 'ja-esta') Alert.alert('Nada novo', c === 'extra' ? 'Você já está na versão extra mais nova.' : 'Você já está na versão geral mais nova.');
     else if (r === 'erro') Alert.alert('Não foi possível trocar', 'Confira a internet e tente de novo.');
   };

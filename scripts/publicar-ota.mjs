@@ -12,7 +12,10 @@ const pasta = process.argv[2] || 'dist';
 const base = (process.env.OTA_URL || 'https://portafidei.com.br/app').replace(/\/$/, '');
 const chave = process.env.OTA_CHAVE || '';
 const canal = process.env.OTA_CANAL === 'extra' ? 'extra' : 'geral';
-console.log(`Canal: ${canal}`);
+// extra sem nada além do main (ota.yml compara src/, app.json e package.json): o servidor manda a geral a quem pedir
+// a extra, e o app avisa que a extra não tem nada de novo (0.7.13)
+const igualGeral = canal === 'extra' && process.env.OTA_IGUAL === 'sim';
+console.log(`Canal: ${canal}${igualGeral ? ' (igual à geral)' : ''}`);
 if (!chave) {
   console.error('::error::Falta o Secret OTA_CHAVE');
   process.exit(1);
@@ -60,7 +63,7 @@ for (const p of plataformas) {
   const r = await fetch(`${base}/api/ota/envio/${envio}/publicar`, {
     method: 'POST',
     headers: { 'X-OTA-Chave': chave, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ runtime, canal, metadata: { ...metadata, fileMetadata: { [p]: fm } }, expoConfig }),
+    body: JSON.stringify({ runtime, canal, igualGeral, metadata: { ...metadata, fileMetadata: { [p]: fm } }, expoConfig }),
   });
   const t = await r.text();
   if (!r.ok) {

@@ -8,6 +8,11 @@ name: Atualização pelo ar (Porta Fidei)
 #
 # Dois canais (desde a 0.7.7): push no ramo "main" publica a versão geral (para todos); push no ramo "extra" publica
 # a versão extra, que só os testadores de versões recebem quando escolhem "versão extra" no balão do app.
+# A extra acompanha a geral (desde a 0.7.13): depois de publicar a geral, o job "extra" junta o main no ramo extra
+# (o push dele, com o GITHUB_TOKEN, não dispara esta ação de novo) e publica a extra. Se a extra não tiver nada além do
+# main (src/, app.json e package.json iguais), ela sai marcada como igual à geral: o servidor manda a geral a quem
+# pedir a extra e o app avisa "nada de novo na extra". Se a junção der conflito, fica um aviso na execução e a extra
+# não muda (junte à mão: git checkout extra, git merge main, resolva, git push).
 #
 # Secret necessário: OTA_CHAVE (o mesmo valor de OTA_CHAVE no .env do servidor pf-app)
 
@@ -31,6 +36,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -49,8 +56,87 @@ jobs:
           npx expo config --type public --json > dist/expoConfig.json
           node -e "const c=require('./dist/expoConfig.json');console.log('runtime',c.runtimeVersion,'versão',c.version)"
 
+      - name: A extra tem algo além do main?
+        id: igual
+        if: github.ref_name == 'extra'
+        run: |
+          git fetch --quiet origin main
+          # nada de novo: a extra já está toda dentro do main (a geral está à frente) ou tem o mesmo código
+          if git merge-base --is-ancestor HEAD origin/main || git diff --quiet origin/main HEAD -- src app.json package.json; then
+            echo "A extra não tem nada além do main: quem pedir a extra recebe a geral"
+            echo "igual=sim" >> "$GITHUB_OUTPUT"
+          else
+            echo "igual=nao" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publicar no servidor da Comunidade
         env:
           OTA_CHAVE: ${{ secrets.OTA_CHAVE }}
           OTA_CANAL: ${{ github.ref_name == 'extra' && 'extra' || 'geral' }}
+          OTA_IGUAL: ${{ steps.igual.outputs.igual }}
+        run: node scripts/publicar-ota.mjs dist
+
+  # a extra acompanha a geral: junta o main no ramo extra e publica a extra de novo
+  extra:
+    if: github.ref_name == 'main'
+    needs: ota
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: extra
+          fetch-depth: 0
+
+      - name: Juntar o main no ramo extra
+        id: juntar
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --quiet origin main
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "A extra já tem tudo do main."
+            echo "publicar=nao" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git merge --no-edit -m "extra: acompanha o main (${GITHUB_SHA::7})" origin/main; then
+            git push origin HEAD:extra
+            echo "publicar=sim" >> "$GITHUB_OUTPUT"
+            if git diff --quiet origin/main HEAD -- src app.json package.json; then
+              echo "A extra ficou igual ao main."
+              echo "igual=sim" >> "$GITHUB_OUTPUT"
+            else
+              echo "A extra continua com mudanças próprias."
+              echo "igual=nao" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            git merge --abort
+            echo "::warning::A versão extra tem mudanças que conflitam com o main e não foi atualizada. Junte à mão: git checkout extra, git merge main, resolva os conflitos, git push."
+            echo "publicar=nao" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.juntar.outputs.publicar == 'sim'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        if: steps.juntar.outputs.publicar == 'sim'
+        run: npm ci
+
+      - name: Gerar a atualização (iOS e Android)
+        if: steps.juntar.outputs.publicar == 'sim'
+        run: |
+          npx expo export --platform ios --platform android --output-dir dist
+          npx expo config --type public --json > dist/expoConfig.json
+
+      - name: Publicar a versão extra
+        if: steps.juntar.outputs.publicar == 'sim'
+        env:
+          OTA_CHAVE: ${{ secrets.OTA_CHAVE }}
+          OTA_CANAL: extra
+          OTA_IGUAL: ${{ steps.juntar.outputs.igual }}
         run: node scripts/publicar-ota.mjs dist

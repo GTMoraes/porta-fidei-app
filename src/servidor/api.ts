@@ -522,6 +522,24 @@ export const trocarImagem = (tipo: TipoImagem, slug: string, base64: string, mim
   admin(`/imagens-ajuste/${tipo}/${slug}/imagem`, 'POST', { base64, tipo: mime }, 90000);
 export const voltarImagemOriginal = (tipo: TipoImagem, slug: string) => admin(`/imagens-ajuste/${tipo}/${slug}`, 'DELETE');
 
+// ---------------- registro de ações (0.7.13, só administrador; servidor registro.js)
+export interface Registro {
+  id: number;
+  quando: string;
+  usuario: string | null;
+  login: string | null;
+  nome: string | null;
+  metodo: string;
+  rota: string;
+  status: number | null;
+  alvo: string | null;
+  resumo: string | null;
+  ip: string | null;
+  aparelho: string | null;
+}
+export const listarRegistro = (p: { usuario?: string; antes?: number } = {}) =>
+  admin(`/registro?limite=100${p.usuario ? `&usuario=${p.usuario}` : ''}${p.antes ? `&antes=${p.antes}` : ''}`, 'GET') as Promise<Registro[]>;
+
 // ---------------- Pessoas e comissões (Administração)
 export const listarPessoas = (q = '') => admin(`/pessoas${q ? `?q=${encodeURIComponent(q)}` : ''}`, 'GET') as Promise<Pessoa[]>;
 export const abrirPessoa = (id: string) => admin(`/pessoas/${id}`, 'GET') as Promise<Pessoa>;

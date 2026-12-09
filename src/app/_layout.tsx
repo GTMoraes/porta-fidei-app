@@ -161,6 +161,7 @@ export default function Raiz() {
           options={{ headerShown: false, presentation: 'formSheet', sheetAllowedDetents: [0.42], sheetGrabberVisible: true, sheetCornerRadius: 30, contentStyle: { backgroundColor: 'transparent' } }}
         />
         <Stack.Screen name="ajustar-imagem" options={{ title: 'Ajustar imagem' }} />
+        <Stack.Screen name="registro" options={{ title: 'Registro de ações' }} />
         <Stack.Screen
           name="passagem"
           options={{ headerShown: false, presentation: 'formSheet', sheetAllowedDetents: [0.6, 1.0], sheetGrabberVisible: true, sheetCornerRadius: 30, contentStyle: { backgroundColor: 'transparent' } }}

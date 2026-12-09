@@ -37,10 +37,13 @@ export function useAjusteLigado(): boolean {
   );
 }
 
-/** Mostrar "Ajustar imagem": chave ligada e a pessoa é administradora */
+/** Mostrar "Ajustar imagem": chave ligada e a pessoa é administradora.
+ *  Os dois hooks sempre, nesta ordem: com `l && useServidor()...` o segundo só rodava com a chave ligada, o número de
+ *  hooks mudava ao ligar e desligar e o React derrubava o app (0.7.12; corrigido na 0.7.13). */
 export function useAjustandoImagens(): boolean {
   const l = useAjusteLigado();
-  return l && !!useServidor().conta?.admin;
+  const admin = !!useServidor().conta?.admin;
+  return l && admin;
 }
 
 /** Recorte padrão: perto do alto, onde ficam rosto e cabeça (as pinturas são todas em pé) */
